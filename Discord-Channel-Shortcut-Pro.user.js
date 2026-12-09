@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.6.3
+// @version      1.6.6
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.6.5';
+    const VERSION = '1.6.6';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -84,8 +84,6 @@
         } catch (error) {
             console.error('[super_discord] local database write failed:',error);
             setDatabaseStatus('failed', 'write error');
-            const button = document.getElementById('dcsp-local-db');
-            if (button) button.textContent = 'Reconnect Local DB';
             statusMessage('Local file save failed — browser backup retained; reconnect required');
             return false;
         }
@@ -124,8 +122,6 @@
                 }
             } else {
                 setDatabaseStatus('disconnected', externalDatabaseDirty ? 'permission required · changes saved in browser only' : 'permission required');
-                const button = document.getElementById('dcsp-local-db');
-                if (button) button.textContent = 'Reconnect Local DB';
             }
         } catch (error) {
             setDatabaseStatus('failed', 'file unavailable');
@@ -305,8 +301,8 @@
     root.id = 'dcsp-root';
     root.innerHTML = `
       <div id="dcsp-panel">
-        <div class="dcsp-header"><span>SUPER DISCORD SHORTCUTS</span><div class="dcsp-header-actions"><button type="button" class="dcsp-action" id="dcsp-local-db">Connect Local DB</button><button type="button" class="dcsp-action" id="dcsp-load-db">Load Database</button><button type="button" class="dcsp-action" id="dcsp-choose-location">Choose Location</button><button type="button" class="dcsp-action" id="dcsp-open-location" title="Browse to the database folder (the browser cannot directly reveal it in File Explorer)">Open File Location</button><button type="button" class="dcsp-action" id="dcsp-export">Export DB</button><button type="button" class="dcsp-action" id="dcsp-import">Import DB</button><input id="dcsp-import-file" type="file" accept="application/json,.json" hidden></div></div>
-        <div class="dcsp-db-inline-wrap"><span id="dcsp-db-inline" data-state="checking">CHECKING…</span><button type="button" id="dcsp-db-reconnect">Reconnect / Sync</button></div>
+        <div class="dcsp-header"><span>SUPER DISCORD SHORTCUTS</span><div class="dcsp-header-actions"><button type="button" class="dcsp-action" id="dcsp-load-db">Load Database</button><button type="button" class="dcsp-action" id="dcsp-set-location" title="Choose a JSON file or a folder for automatic database saving">Set Save Location</button><button type="button" class="dcsp-action" id="dcsp-export">Export DB</button><button type="button" class="dcsp-action" id="dcsp-import">Import DB</button><input id="dcsp-import-file" type="file" accept="application/json,.json" hidden></div></div>
+        <div class="dcsp-db-inline-wrap"><span id="dcsp-db-inline" data-state="checking">CHECKING…</span><button type="button" id="dcsp-db-reconnect">Connect / Reconnect</button></div>
         <div class="dcsp-tabs" role="tablist">
           <button class="dcsp-tab active" id="dcsp-tab-channels" role="tab" aria-selected="true">Channels</button>
           <button class="dcsp-tab" id="dcsp-tab-tickety" role="tab" aria-selected="false">Tickety</button>
@@ -373,12 +369,11 @@
 
     const pageWindow = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
     const loadDatabaseButton = root.querySelector('#dcsp-load-db');
-    const chooseLocationButton = root.querySelector('#dcsp-choose-location');
-    const openLocationButton = root.querySelector('#dcsp-open-location');
+    const setLocationButton = root.querySelector('#dcsp-set-location');
+    const databaseConnectButton = root.querySelector('#dcsp-db-reconnect');
     function applyImportedDatabase(imported) {
         data = {...imported,channels:imported.channels,tickety:imported.tickety,history:Array.isArray(imported.history)?imported.history:[],position:imported.position || data.position};
         applyPosition();
-        save();
         renderAll();
     }
     loadDatabaseButton.addEventListener('click', async () => {
@@ -391,11 +386,11 @@
             const imported = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
             if (!validDatabase(imported)) throw new Error('The selected file is not a valid Super Discord database.');
             if (!confirm('Load this database and replace the current in-browser data? The selected file will also become the automatic save location.')) return;
+            applyImportedDatabase(imported);
             localFileHandle = handle;
             await storeFileHandle(handle);
-            applyImportedDatabase(imported);
-            await writeExternalDatabase();
-            localDbButton.textContent = 'Local DB Connected';
+            const saved = await writeExternalDatabase();
+            if (!saved) throw new Error('The database was loaded, but writing to the selected file failed. Your browser copy remains available.');
             statusMessage('Database loaded and connected for automatic saving');
         } catch (error) {
             if (error?.name === 'AbortError') return;
@@ -403,116 +398,65 @@
             alert('Could not load database: ' + (error?.message || error));
         }
     });
-    chooseLocationButton.addEventListener('click', async () => {
+    setLocationButton.addEventListener('click', async () => {
         try {
-            if (typeof pageWindow.showSaveFilePicker !== 'function') throw new Error('This browser does not support the file picker API. Use Microsoft Edge or Chrome.');
-            const handle = await Reflect.apply(pageWindow.showSaveFilePicker,pageWindow,[{suggestedName:'super-discord-database.json',types:[{description:'Super Discord database',accept:{'application/json':['.json']}}]}]);
-            const file = await handle.getFile();
-            if (file.size) {
-                let parsed;
-                try { parsed = JSON.parse(await file.text()); } catch {}
-                const imported = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
-                if (validDatabase(imported)) {
-                    if (confirm('This file contains a Super Discord database. Load it before connecting?')) applyImportedDatabase(imported);
-                    else if (!confirm('Keep the current data and overwrite the selected file?')) return;
-                } else if (!confirm('The selected file is not a valid database. Overwrite it with the current data?')) return;
+            const chooseFile = confirm('Choose a specific JSON database file? Select Cancel to choose a folder instead.');
+            let handle;
+            if (chooseFile) {
+                if (typeof pageWindow.showSaveFilePicker !== 'function') throw new Error('This browser does not support the file picker API. Use Microsoft Edge or Chrome.');
+                handle = await Reflect.apply(pageWindow.showSaveFilePicker,pageWindow,[{suggestedName:'super-discord-database.json',types:[{description:'Super Discord database',accept:{'application/json':['.json']}}]}]);
+            } else {
+                if (typeof pageWindow.showDirectoryPicker !== 'function') throw new Error('This browser does not support folder access. Use Microsoft Edge or Chrome.');
+                const directory = await Reflect.apply(pageWindow.showDirectoryPicker,pageWindow,[{mode:'readwrite'}]);
+                handle = await directory.getFileHandle('super-discord-database.json',{create:true});
             }
-            localFileHandle = handle;
-            await storeFileHandle(handle);
-            const saved = await writeExternalDatabase();
-            if (saved) {
-                localDbButton.textContent = 'Local DB Connected';
-                setDatabaseStatus('connected','save location selected');
-                statusMessage('Database save location selected · automatic saving enabled');
-            }
-        } catch (error) {
-            if (error?.name === 'AbortError') return;
-            console.error('[super_discord] choose database location failed:',error);
-            setDatabaseStatus('failed','could not select location');
-            alert('Could not select database location: ' + (error?.message || error));
-        }
-    });
-    openLocationButton.addEventListener('click', async () => {
-        try {
-            if (typeof pageWindow.showDirectoryPicker !== 'function') throw new Error('This browser does not support folder access. Use Microsoft Edge or Chrome.');
-            const directory = await Reflect.apply(pageWindow.showDirectoryPicker,pageWindow,[{mode:'readwrite'}]);
-            const handle = await directory.getFileHandle('super-discord-database.json',{create:true});
-            localFileHandle = handle;
-            await storeFileHandle(handle);
-            const saved = await writeExternalDatabase();
-            if (saved) {
-                localDbButton.textContent = 'Local DB Connected';
-                setDatabaseStatus('connected','folder selected · automatic saving enabled');
-                statusMessage('Database folder selected and file connected');
-            }
-        } catch (error) {
-            if (error?.name === 'AbortError') return;
-            console.error('[super_discord] browse database folder failed:',error);
-            setDatabaseStatus('failed','folder access failed');
-            alert('Could not access the selected folder: ' + (error?.message || error));
-        }
-    });
-    const localDbButton = root.querySelector('#dcsp-local-db');
-    root.querySelector('#dcsp-db-reconnect').addEventListener('click', () => localDbButton.click());
-    localDbButton.addEventListener('click', async () => {
-        try {
-            const pageWindow = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
-            if (typeof pageWindow.showSaveFilePicker !== 'function') throw new Error('This browser does not support direct local-file access. Use Microsoft Edge or Chrome.');
-            let handle = localFileHandle;
-            if (handle) {
-                const permission = await handle.requestPermission({mode:'readwrite'});
-                if (permission === 'granted') {
-                    const file = await handle.getFile();
-                    const parsed = file.size ? JSON.parse(await file.text()) : null;
-                    const imported = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
-                    if (validDatabase(imported)) {
-                        if (confirm('Load the saved local database and replace the current in-browser data?')) {
-                            data = {...imported,channels:imported.channels,tickety:imported.tickety,history:Array.isArray(imported.history)?imported.history:[],position:imported.position || data.position};
-                            applyPosition(); renderAll();
-                        } else if (!confirm('Keep the current in-browser data and overwrite the saved local file with it?')) {
-                            return;
-                        }
-                    } else if (file.size && !confirm('The saved local file is not a valid Super Discord database. Overwrite it with the current database?')) {
-                        return;
-                    }
-                    await storeFileHandle(handle);
-                    await writeExternalDatabase();
-                    localDbButton.textContent = 'Local DB Connected';
-                    setDatabaseStatus('connected', 'permission active');
-                    statusMessage('Local database connected');
-                    return;
-                }
-            }
-            handle = await Reflect.apply(pageWindow.showSaveFilePicker,pageWindow,[{
-                suggestedName:'super-discord-database.json',
-                types:[{description:'Super Discord database',accept:{'application/json':['.json']}}]
-            }]);
             const file = await handle.getFile();
             if (file.size) {
                 let parsed = null;
                 try { parsed = JSON.parse(await file.text()); } catch {}
                 const imported = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
                 if (validDatabase(imported)) {
-                    if (!confirm('This file already contains a Super Discord database. Load it and replace the current data? Choose Cancel to keep the current data and use this file as its destination.')) {
-                        // Keep the current in-memory database and use the selected file as its new destination.
-                    } else {
-                        data = {...imported,channels:imported.channels,tickety:imported.tickety,history:Array.isArray(imported.history)?imported.history:[],position:imported.position || data.position};
-                        applyPosition(); renderAll();
+                    if (confirm('The selected location already contains a Super Discord database. Load it and replace the current data? Select Cancel to keep the current data and overwrite that file.')) {
+                        applyImportedDatabase(imported);
+                    } else if (!confirm('Overwrite the existing database with your current data?')) {
+                        return;
                     }
-                } else if (!confirm('The selected file is not a valid Super Discord database. Overwrite it with the current database?')) {
+                } else if (!confirm('The selected file is not a valid database. Overwrite it with your current data?')) {
                     return;
                 }
             }
             localFileHandle = handle;
             await storeFileHandle(handle);
-            await writeExternalDatabase();
-            localDbButton.textContent = 'Local DB Connected';
-            setDatabaseStatus('connected', 'permission active');
-            statusMessage('Local database connected — automatic saving enabled');
+            const saved = await writeExternalDatabase();
+            if (!saved) throw new Error('The save location was selected, but the database could not be written there.');
+            statusMessage('Save location connected · automatic saving enabled');
         } catch (error) {
-            console.error('[super_discord] local database connection failed:',error);
-            setDatabaseStatus('failed', 'connection error · browser backup retained');
-            alert('Could not connect the local database: ' + (error?.message || error) + '\n\nYour latest changes remain in browser storage if that storage is available. Reconnect the database to sync them, or use Export DB as an extra backup.');
+            if (error?.name === 'AbortError') return;
+            console.error('[super_discord] save location selection failed:',error);
+            setDatabaseStatus('failed','could not set save location');
+            alert('Could not set database save location: ' + (error?.message || error));
+        }
+    });
+    databaseConnectButton.addEventListener('click', async () => {
+        try {
+            if (!localFileHandle) {
+                setDatabaseStatus('disconnected','choose a save location first');
+                statusMessage('No database file connected — use Set Save Location');
+                return;
+            }
+            const permission = await localFileHandle.requestPermission({mode:'readwrite'});
+            if (permission !== 'granted') {
+                setDatabaseStatus('disconnected','permission not granted');
+                statusMessage('Database permission was not granted');
+                return;
+            }
+            const saved = await writeExternalDatabase();
+            if (!saved) throw new Error('The database could not be written. Check file access and try again.');
+            statusMessage('Database reconnected and synced');
+        } catch (error) {
+            console.error('[super_discord] database reconnect failed:',error);
+            setDatabaseStatus('failed','reconnect or sync failed');
+            alert('Could not reconnect or sync the local database: ' + (error?.message || error) + '\\n\\nYour browser copy remains available if browser storage is working.');
         }
     });
     const exportButton = root.querySelector('#dcsp-export');
