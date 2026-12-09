@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.5.7
+// @version      1.5.8
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -15,10 +15,11 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.5.7';
+    const VERSION = '1.5.8';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
+    document.getElementById('dcsp-panel')?.remove();
     document.getElementById('dcsp-status')?.remove();
 
     let data;
@@ -119,6 +120,20 @@
                 @keyframes dcsp-menu-in{from{opacity:0;transform:translateY(4px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
         @media(max-width:600px){.dcsp-toolbar{flex-wrap:wrap}.dcsp-sort{width:100%}.dcsp-item{align-items:flex-start;flex-wrap:wrap}.dcsp-actions{margin-left:28px}.dcsp-header{padding:13px 14px}.dcsp-header-actions{gap:5px}.dcsp-header-actions .dcsp-action{padding:7px 8px;font-size:11px}}
         @media(prefers-reduced-motion:reduce){#dcsp-panel,.dcsp-item,.dcsp-tab,.dcsp-action,.dcsp-add,#dcsp-toggle,.dcsp-context-menu{animation:none!important;transition:none!important}}
+        /* Simplified, low-contrast interface */
+        #dcsp-panel{background:#242424;border:1px solid #3a3a3a;border-radius:8px;box-shadow:0 10px 28px rgba(0,0,0,.28)}
+        .dcsp-header{padding:13px 16px;background:#242424;border-bottom:1px solid #393939;letter-spacing:.02em;font-weight:600}
+        .dcsp-tabs{gap:0;padding:8px 12px 0;background:#242424;border-bottom:1px solid #393939}
+        .dcsp-tab{border-radius:4px 4px 0 0;font-weight:500}
+        .dcsp-tab.active{background:rgba(255,255,255,.06);color:#f0f0f0}
+        .dcsp-tab.active:after{background:#8b9bb4}
+        .dcsp-item{padding:10px 11px;border-radius:6px;background:#2b2b2b}
+        .dcsp-item:hover{background:#303030;border-color:#454545;transform:none}
+        .dcsp-item.dcsp-current{border-color:#65758c;background:rgba(101,117,140,.13);box-shadow:inset 2px 0 0 #8798b0}
+        .dcsp-search,.dcsp-sort{border-radius:6px;background:#202020;border-color:#414141}
+        .dcsp-add{border-radius:6px;background:#30343a;border-color:#50545b;color:#e0e0e0}
+        .dcsp-add:hover{background:#383d44;border-color:#656b75;transform:none}
+        #dcsp-toggle{box-shadow:0 2px 8px rgba(0,0,0,.25);border-radius:10px}
     `);
 
     const root = document.createElement('div');
@@ -148,6 +163,8 @@
       </div>
       <button id="dcsp-toggle" title="Channel Shortcuts">#</button>`;
     document.body.appendChild(root);
+    const detachedPanel = root.querySelector('#dcsp-panel');
+    document.body.appendChild(detachedPanel);
     const status = document.createElement('div');
     status.id = 'dcsp-status'; status.textContent = 'super_discord is running · v' + VERSION;
     document.body.appendChild(status);
@@ -161,7 +178,7 @@
     });
     mountObserver.observe(document.documentElement, {subtree:true, childList:true});
 
-    const panel = root.querySelector('#dcsp-panel');
+    const panel = document.getElementById('dcsp-panel');
     const toggle = root.querySelector('#dcsp-toggle');
     let activeTab = 'channels';
     const refs = {};
@@ -591,8 +608,8 @@
     }
 
     let drag=null,suppressClick=false;
-    toggle.addEventListener('pointerdown',e=>{if(e.button!==0)return;drag={x:e.clientX,y:e.clientY,left:root.getBoundingClientRect().left,top:root.getBoundingClientRect().top,moved:false};toggle.setPointerCapture(e.pointerId);});
-    toggle.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>5)drag.moved=true;if(!drag.moved)return;root.style.left=Math.max(0,Math.min(window.innerWidth-50,drag.left+dx))+'px';root.style.top=Math.max(0,Math.min(window.innerHeight-50,drag.top+dy))+'px';positionPanel();});
+    toggle.addEventListener('pointerdown',e=>{if(e.button!==0 || panel.classList.contains('open'))return;drag={x:e.clientX,y:e.clientY,left:root.getBoundingClientRect().left,top:root.getBoundingClientRect().top,moved:false};toggle.setPointerCapture(e.pointerId);});
+    toggle.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>5)drag.moved=true;if(!drag.moved)return;root.style.left=Math.max(0,Math.min(window.innerWidth-50,drag.left+dx))+'px';root.style.top=Math.max(0,Math.min(window.innerHeight-50,drag.top+dy))+'px';});
     toggle.addEventListener('pointerup',()=>{if(!drag)return;if(drag.moved){const r=root.getBoundingClientRect();data.position={left:r.left,top:r.top};save();suppressClick=true;setTimeout(()=>suppressClick=false,150);}drag=null;});
     toggle.addEventListener('click',e=>{if(suppressClick){e.stopImmediatePropagation();e.preventDefault();}},true);
     window.addEventListener('resize',()=>{applyPosition();positionPanel();save();});
