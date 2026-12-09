@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.4.3
+// @version      1.4.6
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -15,7 +15,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.4.5';
+    const VERSION = '1.4.6';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -25,6 +25,7 @@
     try { data = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { data = {}; }
     data.channels = Array.isArray(data.channels) ? data.channels : [];
     data.tickety = Array.isArray(data.tickety) ? data.tickety : [];
+    data.history = Array.isArray(data.history) ? data.history : [];
     data.position = data.position || { left: window.innerWidth - 74, top: window.innerHeight - 74 };
 
     const save = () => localStorage.setItem(KEY, JSON.stringify(data));
@@ -70,6 +71,9 @@
         @keyframes dcsp-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
         .dcsp-header{display:flex;align-items:center;justify-content:space-between;flex-shrink:0;padding:16px 20px;background:#232428;font-size:17px;font-weight:bold}
         .dcsp-header button{border:0;background:transparent;color:#b5bac1;cursor:pointer;font-size:24px}
+        .dcsp-header-actions{display:flex;align-items:center;gap:7px}
+        .dcsp-header-actions .dcsp-action{font-size:11px;padding:7px 9px}
+        .dcsp-history-note{color:#aeb4bd;font-size:12px;margin-top:5px}
         .dcsp-tabs{display:flex;gap:8px;padding:12px 14px 0;background:#2b2d31}
         .dcsp-tab{flex:1;padding:12px;border:0;border-bottom:3px solid transparent;border-radius:6px 6px 0 0;background:transparent;color:#b5bac1;cursor:pointer;font-size:15px;font-weight:600}
         .dcsp-tab.active{border-bottom-color:#5865f2;background:#383a40;color:#fff}
@@ -112,10 +116,11 @@
     root.id = 'dcsp-root';
     root.innerHTML = `
       <div id="dcsp-panel">
-        <div class="dcsp-header"><span>SUPER DISCORD SHORTCUTS</span></div>
+        <div class="dcsp-header"><span>SUPER DISCORD SHORTCUTS</span><div class="dcsp-header-actions"><button type="button" class="dcsp-action" id="dcsp-export">Export DB</button><button type="button" class="dcsp-action" id="dcsp-import">Import DB</button><input id="dcsp-import-file" type="file" accept="application/json,.json" hidden></div></div>
         <div class="dcsp-tabs" role="tablist">
           <button class="dcsp-tab active" id="dcsp-tab-channels" role="tab" aria-selected="true">Channels</button>
           <button class="dcsp-tab" id="dcsp-tab-tickety" role="tab" aria-selected="false">Tickety</button>
+          <button class="dcsp-tab" id="dcsp-tab-history" role="tab" aria-selected="false">History</button>
         </div>
         <section class="dcsp-tab-panel active" id="dcsp-channels-panel" role="tabpanel">
           <div class="dcsp-toolbar"><input class="dcsp-search" id="dcsp-search-channels" placeholder="Search channels (fuzzy search)..." autocomplete="off"><select class="dcsp-sort" id="dcsp-sort-channels"><option value="manual">Manual order</option><option value="newest">Newest created</option><option value="oldest">Oldest created</option><option value="az">Alphabetical A–Z</option><option value="za">Alphabetical Z–A</option></select></div>
@@ -126,6 +131,10 @@
           <div class="dcsp-toolbar"><input class="dcsp-search" id="dcsp-search-tickety" placeholder="Search Tickety shortcuts (fuzzy search)..." autocomplete="off"><select class="dcsp-sort" id="dcsp-sort-tickety"><option value="manual">Manual order</option><option value="newest">Newest created</option><option value="oldest">Oldest created</option><option value="az">Alphabetical A–Z</option><option value="za">Alphabetical Z–A</option></select></div>
           <div class="dcsp-list" id="dcsp-list-tickety"></div>
           <button class="dcsp-add" id="dcsp-add-tickety">+ Add Current Channel / Thread</button>
+        </section>
+        <section class="dcsp-tab-panel" id="dcsp-history-panel" role="tabpanel">
+          <div class="dcsp-toolbar"><input class="dcsp-search" id="dcsp-search-history" placeholder="Search closed shortcuts..." autocomplete="off"><select class="dcsp-sort" id="dcsp-sort-history"><option value="manual">Newest closed</option><option value="oldest">Oldest closed</option><option value="az">Alphabetical A–Z</option><option value="za">Alphabetical Z–A</option></select></div>
+          <div class="dcsp-list" id="dcsp-list-history"></div>
         </section>
       </div>
       <button id="dcsp-toggle" title="Channel Shortcuts">#</button>`;
@@ -147,7 +156,7 @@
     const toggle = root.querySelector('#dcsp-toggle');
     let activeTab = 'channels';
     const refs = {};
-    for (const tab of ['channels','tickety']) {
+    for (const tab of ['channels','tickety','history']) {
         refs[tab] = {
             search: root.querySelector('#dcsp-search-' + tab),
             sort: root.querySelector('#dcsp-sort-' + tab),
@@ -159,7 +168,7 @@
     }
     function activateTab(tab) {
         activeTab = tab;
-        for (const name of ['channels','tickety']) {
+        for (const name of ['channels','tickety','history']) {
             refs[name].button.classList.toggle('active', name === tab);
             refs[name].button.setAttribute('aria-selected', String(name === tab));
             refs[name].section.classList.toggle('active', name === tab);
@@ -168,6 +177,33 @@
     }
     refs.channels.button.addEventListener('click', () => activateTab('channels'));
     refs.tickety.button.addEventListener('click', () => activateTab('tickety'));
+    refs.history.button.addEventListener('click', () => activateTab('history'));
+
+    const exportButton = root.querySelector('#dcsp-export');
+    const importButton = root.querySelector('#dcsp-import');
+    const importFile = root.querySelector('#dcsp-import-file');
+    exportButton.addEventListener('click', () => {
+        const payload = { app:'Super Discord', schemaVersion:1, exportedAt:new Date().toISOString(), data };
+        const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json'});
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url; link.download = 'super-discord-database-' + new Date().toISOString().slice(0,10) + '.json';
+        document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+    });
+    importButton.addEventListener('click', () => importFile.click());
+    importFile.addEventListener('change', async () => {
+        const file = importFile.files?.[0]; if (!file) return;
+        try {
+            const parsed = JSON.parse(await file.text());
+            const imported = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+            if (!Array.isArray(imported.channels) || !Array.isArray(imported.tickety) || (imported.history !== undefined && !Array.isArray(imported.history))) throw new Error('This file is not a valid Super Discord database.');
+            if (!confirm('Import this database and replace your current Channels, Tickety, History, and panel settings? Export your current database first if you need a backup.')) return;
+            data = { ...imported, channels:imported.channels, tickety:imported.tickety, history:Array.isArray(imported.history)?imported.history:[], position:imported.position || data.position };
+            save(); renderAll(); status.textContent = 'Database imported · v' + VERSION;
+            setTimeout(()=>status.textContent='super_discord is running · v'+VERSION,2500);
+        } catch (error) { alert('Import failed: ' + error.message); }
+        finally { importFile.value = ''; }
+    });
 
     function applyPosition() {
         const left = Math.max(0, Math.min(Number(data.position.left ?? window.innerWidth - 74), window.innerWidth - 50));
@@ -206,7 +242,30 @@
         const words=String(name).toLowerCase().split(/\s+/).map(normalize);
         return words.some(w=>w.includes(q)||editDistance(w,q)<=Math.max(1,Math.floor(q.length*.28)));
     }
+    function renderHistory() {
+        const list=refs.history.list, query=refs.history.search.value.trim(), mode=refs.history.sort.value;
+        let entries=data.history.filter(e=>fuzzyMatch(e.name,query)).slice();
+        if(mode==='oldest') entries.sort((a,b)=>(a.closedAt||0)-(b.closedAt||0));
+        if(mode==='az') entries.sort((a,b)=>a.name.localeCompare(b.name));
+        if(mode==='za') entries.sort((a,b)=>b.name.localeCompare(a.name));
+        else if(mode==='manual') entries.sort((a,b)=>(b.closedAt||0)-(a.closedAt||0));
+        list.replaceChildren();
+        if(!entries.length){const empty=document.createElement('div');empty.className='dcsp-empty';empty.textContent=data.history.length?'No matching history entries.':'No closed shortcuts yet. Closed Tickety items will appear here.';list.appendChild(empty);return;}
+        entries.forEach(entry=>{
+            const item=document.createElement('div');item.className='dcsp-item';
+            const wrap=document.createElement('div');wrap.className='dcsp-name-wrap';
+            const name=document.createElement('div');name.className='dcsp-name';name.textContent=entry.name;name.title=entry.name;
+            const meta=document.createElement('div');meta.className='dcsp-meta';
+            meta.textContent='Closed: '+dateLabel(entry.closedAt)+' ('+relativeAge(entry.closedAt)+') · From: '+(entry.sourceTab==='tickety'?'Tickety':'Channels');
+            wrap.append(name,meta);
+            const actions=document.createElement('div');actions.className='dcsp-actions';
+            const del=document.createElement('button');del.className='dcsp-action dcsp-remove';del.textContent='Delete permanently';del.title='Permanently delete this history record';
+            del.addEventListener('click',e=>{e.stopPropagation();if(!confirm('Permanently delete “'+entry.name+'” from History? This cannot be undone.'))return;data.history=data.history.filter(x=>x.archiveId!==entry.archiveId);save();renderHistory();});
+            actions.appendChild(del);item.append(wrap,actions);list.appendChild(item);
+        });
+    }
     function render(tab) {
+        if(tab==='history'){renderHistory();return;}
         const list=refs[tab].list, query=refs[tab].search.value.trim(), mode=refs[tab].sort.value;
         const entries=data[tab].filter(c=>fuzzyMatch(c.name,query)).slice();
         if(mode==='newest') entries.sort((a,b)=>(b.createdAt||b.addedAt||0)-(a.createdAt||a.addedAt||0));
@@ -286,7 +345,7 @@
             list.appendChild(item);
         });
     }
-    function renderAll(){render('channels');render('tickety');lastPanelRouteKey = routeKeyNow();}
+    function renderAll(){render('channels');render('tickety');renderHistory();lastPanelRouteKey = routeKeyNow();}
     const routeKeyNow = () => { const route=currentRoute(); return route ? route.guild+':'+route.id : ''; };
     let lastPanelRouteKey = routeKeyNow();
     // Discord navigation can change routes without a page reload or popstate event.
@@ -381,15 +440,45 @@
     unreadObserver.observe(document.body, {subtree:true, childList:true, attributes:true, attributeFilter:['aria-label','class','title']});
     scanDiscordUnreadState();
     window.addEventListener('popstate', () => { scanDiscordUnreadState(); queueMessageActivityScan(); });
+
+    let pendingTicketClose = null;
+    document.addEventListener('click', event => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        const label = (button.innerText || button.textContent || '').replace(/\\s+/g,' ').trim();
+        const route = currentRoute();
+        if (label === 'Close' && route && data.tickety.some(x=>x.guild===route.guild && x.id===route.id)) {
+            pendingTicketClose = {guild:route.guild,id:route.id,at:Date.now()};
+            return;
+        }
+        if (label === 'Submit' && pendingTicketClose && Date.now()-pendingTicketClose.at < 30000) {
+            const pending = pendingTicketClose; pendingTicketClose = null;
+            setTimeout(() => {
+                const active = currentRoute();
+                if (!active || active.guild!==pending.guild || active.id!==pending.id) return;
+                const index = data.tickety.findIndex(x=>x.guild===pending.guild && x.id===pending.id);
+                if (index < 0) return;
+                const [closedEntry] = data.tickety.splice(index,1);
+                closedEntry.closedAt = Date.now();
+                closedEntry.sourceTab = 'tickety';
+                closedEntry.archiveId = String(closedEntry.guild)+':'+String(closedEntry.id)+':'+String(closedEntry.closedAt);
+                closedEntry.closeReason = 'Ticket closed through Close → Submit';
+                data.history.unshift(closedEntry);
+                save();
+                if (panel.classList.contains('open')) renderAll();
+            }, 1200);
+        }
+    }, true);
     function navigate(entry,tab) {
         entry.lastVisitedAt=Date.now();entry.activity=false;entry.activityClearedAt=Date.now();if(tab==='tickety'){entry.unread=false;entry.unreadClearedAt=Date.now();}save();
         collapse();
         const path='/channels/'+entry.guild+'/'+entry.id;
         if(location.pathname!==path){history.pushState(history.state,'',path);window.dispatchEvent(new PopStateEvent('popstate',{state:history.state}));}
     }
-    for(const tab of ['channels','tickety']){
+    for(const tab of ['channels','tickety','history']){
         refs[tab].search.addEventListener('input',()=>render(tab));
         refs[tab].sort.addEventListener('change',()=>render(tab));
+        if (!refs[tab].add) continue;
         refs[tab].add.addEventListener('click',()=>{
             const route=currentRoute();if(!route){alert('Open a Discord channel or thread first.');return;}
             if(data[tab].some(c=>c.id===route.id&&c.guild===route.guild)){alert('This shortcut is already saved in this tab.');return;}
