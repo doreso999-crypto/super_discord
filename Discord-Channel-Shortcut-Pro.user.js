@@ -188,7 +188,7 @@
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url; link.download = 'super-discord-database-' + new Date().toISOString().slice(0,10) + '.json';
-        document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+        document.body.appendChild(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000);
     });
     importButton.addEventListener('click', () => importFile.click());
     importFile.addEventListener('change', async () => {
@@ -199,7 +199,7 @@
             if (!Array.isArray(imported.channels) || !Array.isArray(imported.tickety) || (imported.history !== undefined && !Array.isArray(imported.history))) throw new Error('This file is not a valid Super Discord database.');
             if (!confirm('Import this database and replace your current Channels, Tickety, History, and panel settings? Export your current database first if you need a backup.')) return;
             data = { ...imported, channels:imported.channels, tickety:imported.tickety, history:Array.isArray(imported.history)?imported.history:[], position:imported.position || data.position };
-            save(); renderAll(); status.textContent = 'Database imported · v' + VERSION;
+            applyPosition(); save(); renderAll(); requestAnimationFrame(positionPanel); status.textContent = 'Database imported · v' + VERSION;
             setTimeout(()=>status.textContent='super_discord is running · v'+VERSION,2500);
         } catch (error) { alert('Import failed: ' + error.message); }
         finally { importFile.value = ''; }
