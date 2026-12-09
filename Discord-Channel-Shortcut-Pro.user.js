@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.5.3
+// @version      1.5.4
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -15,7 +15,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.5.3';
+    const VERSION = '1.5.4';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -520,6 +520,27 @@
                 candidate: null,
                 candidateSince: 0
             };
+        }
+        if (label === 'Save Changes' && route) {
+            const renamedInput = document.querySelector('input[name="thread-name"]');
+            const renamedName = renamedInput?.value?.trim();
+            if (renamedName) {
+                let renamed = false;
+                for (const tab of ['channels','tickety','history']) {
+                    for (const entry of data[tab]) {
+                        if (entry.guild === route.guild && entry.id === route.id && entry.name !== renamedName) {
+                            entry.name = renamedName;
+                            renamed = true;
+                        }
+                    }
+                }
+                if (renamed) {
+                    save();
+                    if (panel.classList.contains('open')) renderAll();
+                    status.textContent = 'Channel name updated · v' + VERSION;
+                    setTimeout(() => { status.textContent = 'super_discord is running · v' + VERSION; }, 2500);
+                }
+            }
         }
         if (label === 'Close' && route && data.tickety.some(x=>x.guild===route.guild && x.id===route.id)) {
             pendingTicketClose = {guild:route.guild,id:route.id,at:Date.now()};
