@@ -7,7 +7,7 @@
 // @match        https://ptb.discord.com/*
 // @match        https://canary.discord.com/*
 // @grant        GM_addStyle
-// @require      https://raw.githubusercontent.com/doreso999-crypto/super_discord/main/Discord-Channel-Shortcut-Pro.user.js?v=1.3.6
+// @require      https://raw.githubusercontent.com/doreso999-crypto/super_discord/main/Discord-Channel-Shortcut-Pro.user.js
 // @run-at       document-idle
 // @updateURL    https://raw.githubusercontent.com/doreso999-crypto/super_discord/main/Super-Discord-Loader.user.js
 // @downloadURL  https://raw.githubusercontent.com/doreso999-crypto/super_discord/main/Super-Discord-Loader.user.js
