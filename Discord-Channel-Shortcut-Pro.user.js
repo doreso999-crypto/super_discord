@@ -445,7 +445,7 @@
     document.addEventListener('click', event => {
         const button = event.target.closest('button');
         if (!button) return;
-        const label = (button.innerText || button.textContent || '').replace(/\\s+/g,' ').trim();
+        const label = (button.innerText || button.textContent || '').replace(/\s+/g,' ').replace('🔒','').trim();
         const route = currentRoute();
         if (label === 'Close' && route && data.tickety.some(x=>x.guild===route.guild && x.id===route.id)) {
             pendingTicketClose = {guild:route.guild,id:route.id,at:Date.now()};
@@ -454,8 +454,6 @@
         if (label === 'Submit' && pendingTicketClose && Date.now()-pendingTicketClose.at < 30000) {
             const pending = pendingTicketClose; pendingTicketClose = null;
             setTimeout(() => {
-                const active = currentRoute();
-                if (!active || active.guild!==pending.guild || active.id!==pending.id) return;
                 const index = data.tickety.findIndex(x=>x.guild===pending.guild && x.id===pending.id);
                 if (index < 0) return;
                 const [closedEntry] = data.tickety.splice(index,1);
