@@ -93,8 +93,8 @@
     let databaseStatusCheckRunning = false;
     function setDatabaseStatus(state, detail) {
         const nodes = [document.getElementById('dcsp-db-inline')].filter(Boolean);
-        const label = (state === 'connected' ? 'CONNECTED' :
-            state === 'checking' ? 'CHECKING…' :
+        const label = state === 'connected' ? 'Connected to local database' :
+            (state === 'checking' ? 'CHECKING…' :
             state === 'failed' ? 'SAVE FAILED' :
             'NOT CONNECTED') + (detail ? ' · ' + detail : '');
         for (const node of nodes) {
