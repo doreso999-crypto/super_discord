@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version 1.7.8
+// @version 1.7.9
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.7.8';
+    const VERSION = '1.7.9';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -720,7 +720,7 @@
             if(tab==='tickety'){
                 if(entry.mentioned) item.classList.add('dcsp-tickety-mentioned');
                 else if(entry.unread || entry.activity) item.classList.add('dcsp-tickety-activity');
-                else if(entry.uploadActivity) item.classList.add('dcsp-tickety-upload');
+                else if(entry.uploadActivity && entry.unread) item.classList.add('dcsp-tickety-upload');
             }
             const grip=document.createElement('span');grip.className='dcsp-grip';grip.textContent='⠿';grip.title='Drag to reorder (Manual order)';
             const wrap=document.createElement('div');wrap.className='dcsp-name-wrap';
@@ -728,7 +728,7 @@
             const staleTickety = tab === 'tickety' && entry.lastVisitedAt && (Date.now() - entry.lastVisitedAt >= 6 * 86400000);
             if(staleTickety) name.classList.add('dcsp-stale');
             if(entry.mentioned || entry.activity || entry.unread){const badge=document.createElement('span');badge.className='dcsp-unread'+(entry.mentioned?'':' dcsp-new-activity');badge.textContent=entry.mentioned?'MENTION':'NEW ACTIVITY';name.appendChild(badge);}
-            if(tab==='tickety' && entry.uploadActivity){const uploadBadge=document.createElement('span');uploadBadge.className='dcsp-upload-badge';uploadBadge.textContent='FILE UPLOADED';name.appendChild(uploadBadge);}
+            if(tab==='tickety' && entry.uploadActivity && entry.unread){const uploadBadge=document.createElement('span');uploadBadge.className='dcsp-upload-badge';uploadBadge.textContent='FILE UPLOADED';name.appendChild(uploadBadge);}
             const meta=document.createElement('div');meta.className='dcsp-meta';
             const created=entry.createdAt ? 'Created: '+dateLabel(entry.createdAt)+' ('+relativeAge(entry.createdAt)+')' : 'Created: unavailable';
             const details = tab === 'channels'
@@ -739,7 +739,7 @@
                 : details+(entry.mentioned?'  ·  You were mentioned':'')+(entry.activity?'  ·  New message activity detected':'')+(entry.unread?'  ·  Unread activity detected':'');
             meta.hidden = tab === 'channels' && !entry.activity && !entry.unread && !entry.mentioned;
             if(staleTickety){const warning=document.createElement('div');warning.className='dcsp-stale-warning';warning.textContent='Not visited for 6+ days — this ticket may close soon.';meta.appendChild(warning);}
-            if(tab==='tickety' && entry.uploadActivity){const uploadMeta=document.createElement('div');uploadMeta.className='dcsp-upload-meta';uploadMeta.textContent='New attachment detected'+(entry.uploadCount>1?' · '+entry.uploadCount+' files':'');meta.appendChild(uploadMeta);}
+            if(tab==='tickety' && entry.uploadActivity && entry.unread){const uploadMeta=document.createElement('div');uploadMeta.className='dcsp-upload-meta';uploadMeta.textContent='New attachment detected'+(entry.uploadCount>1?' · '+entry.uploadCount+' files':'');meta.appendChild(uploadMeta);}
             wrap.append(name,meta);
             const actions=document.createElement('div');actions.className='dcsp-actions';
             const more=document.createElement('button');more.type='button';more.className='dcsp-action dcsp-more';more.textContent='⋯';more.title='More options';more.setAttribute('aria-label','More options');
@@ -932,10 +932,12 @@
         const active = currentRoute();
         if (active) {
             for (const entry of entries) {
-                if (entry.guild === active.guild && entry.id === active.id && (entry.unread || entry.mentioned)) {
+                if (entry.guild === active.guild && entry.id === active.id && (entry.unread || entry.mentioned || entry.uploadActivity)) {
                     entry.unread = false;
                     entry.mentioned = false;
+                    entry.uploadActivity = false;
                     entry.unreadClearedAt = Date.now();
+                    entry.uploadClearedAt = Date.now();
                     changed = true;
                 }
             }
