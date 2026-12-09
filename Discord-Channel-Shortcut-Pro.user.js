@@ -804,7 +804,7 @@
             const url = node.getAttribute('href') || node.getAttribute('src') || '';
             const name = node.getAttribute('download') || node.getAttribute('aria-label') || node.textContent || '';
             const parentText = node.closest('[class*="attachment"],[class*="embed"]')?.textContent || '';
-            const key = url || (name + '|' + parentText).trim();
+            const key = url ? url.split(/[?#]/)[0] : (name + '|' + parentText).trim();
             const discordAttachment = /(?:cdn\.discordapp\.com\/attachments|media\.discordapp\.net\/attachments|cdn\.discordapp\.com\/ephemeral-attachments)/i.test(url);
             const mediaElement = /^(VIDEO|AUDIO)$/i.test(node.tagName);
             if (key && (attachmentExtensions.test(url) || attachmentExtensions.test(name+' '+parentText) || discordAttachment || mediaElement)) found.add(key);
