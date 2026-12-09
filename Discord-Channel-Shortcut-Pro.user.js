@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.3.0
+// @version      1.3.2
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -14,7 +14,7 @@
 
 (function () {
     'use strict';
-    const VERSION = '1.3.0';
+    const VERSION = '1.3.2';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -90,6 +90,8 @@
         .dcsp-action{border:1px solid #4b4e56;border-radius:6px;padding:7px 9px;background:#25262a;color:#d6d9de;cursor:pointer;font-size:12px}
         .dcsp-action:hover{background:#454852;color:#fff}
         .dcsp-remove{color:#ed7779}
+        .dcsp-unread{display:inline-flex;align-items:center;gap:5px;margin-left:8px;padding:3px 7px;border-radius:10px;background:#b8323c;color:#fff;font-size:10px;font-weight:700;letter-spacing:.03em;vertical-align:middle}
+        .dcsp-unread:before{content:'';width:6px;height:6px;border-radius:50%;background:#fff}
         .dcsp-add{flex-shrink:0;margin:8px 14px 14px;padding:13px;border:0;border-radius:7px;background:#5865f2;color:white;cursor:pointer;font-size:14px;font-weight:bold}
         .dcsp-add:hover{background:#4752c4}
         .dcsp-empty{padding:30px 12px;text-align:center;color:#949ba4;font-size:14px}
@@ -202,9 +204,11 @@
             const grip=document.createElement('span');grip.className='dcsp-grip';grip.textContent='⠿';grip.title='Drag to reorder (Manual order)';
             const wrap=document.createElement('div');wrap.className='dcsp-name-wrap';
             const name=document.createElement('div');name.className='dcsp-name';name.textContent=entry.name;name.title=entry.name;
+            if(tab==='tickety' && entry.unread){const badge=document.createElement('span');badge.className='dcsp-unread';badge.textContent='NEW ACTIVITY';name.appendChild(badge);}
+            if(tab==='tickety' && entry.unread){const badge=document.createElement('span');badge.className='dcsp-unread';badge.textContent='NEW ACTIVITY';name.appendChild(badge);}
             const meta=document.createElement('div');meta.className='dcsp-meta';
             const created=entry.createdAt ? 'Created: '+dateLabel(entry.createdAt)+' ('+relativeAge(entry.createdAt)+')' : 'Created: unavailable';
-            meta.textContent=created+'  ·  Added: '+dateLabel(entry.addedAt)+'  ·  Last visited: '+(entry.lastVisitedAt?relativeAge(entry.lastVisitedAt):'Never');
+            meta.textContent=created+'  ·  Added: '+dateLabel(entry.addedAt)+'  ·  Last visited: '+(entry.lastVisitedAt?relativeAge(entry.lastVisitedAt):'Never')+(tab==='tickety'&&entry.unread?'  ·  Unread activity detected':'');
             wrap.append(name,meta);
             const actions=document.createElement('div');actions.className='dcsp-actions';
             const action=(label,title,handler,extra='')=>{const b=document.createElement('button');b.className='dcsp-action '+extra;b.textContent=label;b.title=title;b.addEventListener('click',e=>{e.stopPropagation();handler();});actions.appendChild(b);};
@@ -224,8 +228,31 @@
         });
     }
     function renderAll(){render('channels');render('tickety');}
+
+    // Detect unread state from Discord's rendered sidebar; no private API or account token is used.
+    function scanDiscordUnreadState() {
+        let changed = false;
+        const selector = '[aria-label*="unread" i],[aria-label*="new message" i],[class*="unread" i],[class*="Unread" i],[class*="mention" i]';
+        for (const anchor of document.querySelectorAll('a[href*="/channels/"]')) {
+            let match; try { match = new URL(anchor.href, location.origin).pathname.match(/^\\/channels\\/(\\d+)\\/(\\d+)(?:\\/|$)/); } catch {}
+            if (!match) continue;
+            const saved = data.tickety.find(item => item.guild === match[1] && item.id === match[2]);
+            if (!saved || saved.unread) continue;
+            const signals = [anchor.getAttribute('aria-label') || '', anchor.getAttribute('title') || '', typeof anchor.className === 'string' ? anchor.className : ''];
+            for (const el of anchor.querySelectorAll(selector)) signals.push((el.getAttribute('aria-label') || '') + ' ' + (typeof el.className === 'string' ? el.className : ''));
+            if (/unread|new.?message|mention|modeUnread/i.test(signals.join(' '))) { saved.unread = true; saved.unreadDetectedAt = Date.now(); changed = true; }
+        }
+        const active = currentRoute();
+        if (active) { const opened = data.tickety.find(item => item.guild === active.guild && item.id === active.id); if (opened && opened.unread) { opened.unread = false; opened.unreadClearedAt = Date.now(); changed = true; } }
+        if (changed) { save(); if (panel.classList.contains('open') && activeTab === 'tickety') render('tickety'); }
+    }
+    let unreadScanQueued = false;
+    const unreadObserver = new MutationObserver(() => { if (unreadScanQueued) return; unreadScanQueued = true; requestAnimationFrame(() => { unreadScanQueued = false; scanDiscordUnreadState(); }); });
+    unreadObserver.observe(document.body, {subtree:true, childList:true, attributes:true, attributeFilter:['aria-label','class','title']});
+    scanDiscordUnreadState();
+    window.addEventListener('popstate', scanDiscordUnreadState);
     function navigate(entry,tab) {
-        entry.lastVisitedAt=Date.now();save();
+        entry.lastVisitedAt=Date.now();if(tab==='tickety'){entry.unread=false;entry.unreadClearedAt=Date.now();}save();
         collapse();
         const path='/channels/'+entry.guild+'/'+entry.id;
         if(location.pathname!==path){history.pushState(history.state,'',path);window.dispatchEvent(new PopStateEvent('popstate',{state:history.state}));}
