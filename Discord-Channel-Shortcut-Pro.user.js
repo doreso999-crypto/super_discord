@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.3.9
+// @version      1.4.0
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -15,7 +15,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.3.9';
+    const VERSION = '1.4.0';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -220,9 +220,12 @@
             const meta=document.createElement('div');meta.className='dcsp-meta';
             const created=entry.createdAt ? 'Created: '+dateLabel(entry.createdAt)+' ('+relativeAge(entry.createdAt)+')' : 'Created: unavailable';
             const details = tab === 'channels'
-                ? 'Added: '+dateLabel(entry.addedAt)
+                ? ''
                 : created+'  ·  Added: '+dateLabel(entry.addedAt)+'  ·  Last visited: '+(entry.lastVisitedAt?relativeAge(entry.lastVisitedAt):'Never');
-            meta.textContent=details+(entry.activity?'  ·  New message activity detected':'')+(tab==='tickety'&&entry.unread?'  ·  Unread activity detected':'');
+            meta.textContent = tab === 'channels'
+                ? (entry.activity ? 'New message activity detected' : '')
+                : details+(entry.activity?'  ·  New message activity detected':'')+(entry.unread?'  ·  Unread activity detected':'');
+            meta.hidden = tab === 'channels' && !entry.activity;
             wrap.append(name,meta);
             const actions=document.createElement('div');actions.className='dcsp-actions';
             const action=(label,title,handler,extra='')=>{const b=document.createElement('button');b.className='dcsp-action '+extra;b.textContent=label;b.title=title;b.addEventListener('click',e=>{e.stopPropagation();handler();});actions.appendChild(b);};
