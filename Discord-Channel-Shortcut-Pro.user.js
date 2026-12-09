@@ -923,7 +923,7 @@
             const aria = rowAncestors.map(el => el.getAttribute?.('aria-label') || '').join(' ');
             const classes = rowAncestors.map(el => typeof el.className === 'string' ? el.className : '').join(' ') + ' ' +
                 [...node.querySelectorAll('[class]')].map(el => typeof el.className === 'string' ? el.className : '').join(' ');
-            const mentionBadge = row?.querySelector('[class*="mentionsBadge"]') || node.querySelector('[class*="mentionsBadge"]');
+            const mentionBadge = rowAncestors.slice(0, 4).map(el => el.querySelector?.('[class*="mentionsBadge"]')).find(Boolean) || node.querySelector('[class*="mentionsBadge"]');
             const mentionCountText = mentionBadge?.textContent?.trim() || '';
             const hasMentionBadge = !!mentionBadge && /^\\d+$/.test(mentionCountText) && Number(mentionCountText) > 0;
             const mentioned = hasMentionBadge || /\\b\\d+\\s+mentions?\\b/i.test(aria) || /\\bmention\\b/i.test(aria);
