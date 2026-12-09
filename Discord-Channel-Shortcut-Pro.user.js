@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.7.0
+// @version      1.7.1
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.7.0';
+    const VERSION = '1.7.1';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -265,6 +265,11 @@
         .dcsp-item:hover{background:#30343e;border-color:rgba(255,255,255,.075);transform:translateY(-1px)}
         .dcsp-item.dcsp-current{border-color:rgba(120,133,245,.48);background:var(--dcsp-accent-soft);box-shadow:inset 2px 0 0 var(--dcsp-accent)}
         .dcsp-item.dcsp-current:hover{background:rgba(120,133,245,.19)}
+        .dcsp-item.dcsp-colored{background:color-mix(in srgb,var(--dcsp-card-color) 19%,#2b2b2b);border-color:color-mix(in srgb,var(--dcsp-card-color) 58%,#373737)}
+        .dcsp-item.dcsp-colored:hover{background:color-mix(in srgb,var(--dcsp-card-color) 26%,#323232)}
+        .dcsp-item.dcsp-colored.dcsp-current{box-shadow:inset 2px 0 0 var(--dcsp-card-color);border-color:var(--dcsp-card-color)}
+        .dcsp-context-menu .dcsp-color-option{display:flex;align-items:center;gap:9px}
+        .dcsp-color-swatch{width:13px;height:13px;border-radius:4px;border:1px solid rgba(255,255,255,.3);flex-shrink:0}
         .dcsp-item.dragging{opacity:.35;transform:scale(.99)}
         .dcsp-item.drag-over{border-color:var(--dcsp-accent);background:var(--dcsp-accent-soft)}
         .dcsp-grip{color:#747b8b;font-size:17px;cursor:grab;user-select:none;flex-shrink:0}
@@ -567,6 +572,17 @@
             if(navigator.clipboard?.writeText)navigator.clipboard.writeText(url).then(copied).catch(()=>prompt('Copy this link:',url));
             else prompt('Copy this link:',url);
         });
+        if(tab==='channels'){
+            const palette=[['Default',null],['Slate','#718096'],['Blue','#3979d6'],['Teal','#269b91'],['Green','#4b9b62'],['Amber','#c18a32'],['Rose','#c65d75'],['Purple','#8966c7']];
+            const heading=document.createElement('div');heading.textContent='Card color';heading.style.cssText='padding:7px 11px 5px;color:#969cab;font:10px Arial,sans-serif;text-transform:uppercase;letter-spacing:.08em';menu.appendChild(heading);
+            for(const [label,color] of palette){
+                const button=document.createElement('button');button.type='button';button.className='dcsp-color-option';
+                const swatch=document.createElement('span');swatch.className='dcsp-color-swatch';swatch.style.background=color||'#2b2b2b';
+                const text=document.createElement('span');text.textContent=label+(entry.cardColor===color?'  ✓':'');button.append(swatch,text);
+                button.addEventListener('click',event=>{event.stopPropagation();if(color)entry.cardColor=color;else delete entry.cardColor;save();menu.remove();render('channels');});
+                menu.appendChild(button);
+            }
+        }
         if(tab==='history'){
             addOption('Delete permanently',()=>{
                 if(!confirm('Permanently delete “'+entry.name+'” from History? This cannot be undone.'))return;
@@ -658,6 +674,7 @@
         entries.forEach(entry=>{
             const item=document.createElement('div');item.className='dcsp-item';item.draggable=mode==='manual';item.dataset.id=entry.id;
             if(activeRoute && entry.guild===activeRoute.guild && entry.id===activeRoute.id) item.classList.add('dcsp-current');
+            if(tab==='channels' && entry.cardColor){item.classList.add('dcsp-colored');item.style.setProperty('--dcsp-card-color',entry.cardColor);}
             const grip=document.createElement('span');grip.className='dcsp-grip';grip.textContent='⠿';grip.title='Drag to reorder (Manual order)';
             const wrap=document.createElement('div');wrap.className='dcsp-name-wrap';
             const name=document.createElement('div');name.className='dcsp-name';name.textContent=entry.name;name.title=entry.name;
