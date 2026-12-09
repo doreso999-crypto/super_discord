@@ -15,7 +15,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.4.4';
+    const VERSION = '1.4.5';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -82,6 +82,8 @@
         .dcsp-list{overflow-y:auto;min-height:0;flex:1;padding:0 14px 12px;overscroll-behavior:contain}
         .dcsp-item{display:flex;align-items:center;gap:12px;padding:13px;margin-bottom:7px;border:1px solid #3f4147;border-radius:8px;background:#303238;cursor:pointer;min-width:0}
         .dcsp-item:hover{background:#383a40}
+        .dcsp-item.dcsp-current{border-color:#3987ff;background:#203b5e;box-shadow:inset 3px 0 0 #3987ff}
+        .dcsp-item.dcsp-current:hover{background:#29496f}
         .dcsp-item.dragging{opacity:.35}
         .dcsp-item.drag-over{border-color:#5865f2;background:#393d58}
         .dcsp-grip{color:#777f8a;font-size:19px;cursor:grab;user-select:none;flex-shrink:0}
@@ -213,8 +215,10 @@
         if(mode==='za') entries.sort((a,b)=>b.name.localeCompare(a.name));
         list.replaceChildren();
         if(!entries.length){const empty=document.createElement('div');empty.className='dcsp-empty';empty.textContent=data[tab].length?'No matching shortcuts.':'No shortcuts saved in this tab yet. Open a channel or thread and add it below.';list.appendChild(empty);return;}
+        const activeRoute = currentRoute();
         entries.forEach(entry=>{
             const item=document.createElement('div');item.className='dcsp-item';item.draggable=mode==='manual';item.dataset.id=entry.id;
+            if(activeRoute && entry.guild===activeRoute.guild && entry.id===activeRoute.id) item.classList.add('dcsp-current');
             const grip=document.createElement('span');grip.className='dcsp-grip';grip.textContent='⠿';grip.title='Drag to reorder (Manual order)';
             const wrap=document.createElement('div');wrap.className='dcsp-name-wrap';
             const name=document.createElement('div');name.className='dcsp-name';name.textContent=entry.name;name.title=entry.name;
@@ -282,7 +286,16 @@
             list.appendChild(item);
         });
     }
-    function renderAll(){render('channels');render('tickety');}
+    function renderAll(){render('channels');render('tickety');lastPanelRouteKey = routeKeyNow();}
+    const routeKeyNow = () => { const route=currentRoute(); return route ? route.guild+':'+route.id : ''; };
+    let lastPanelRouteKey = routeKeyNow();
+    // Discord navigation can change routes without a page reload or popstate event.
+    // Detect that change and refresh the current-channel highlight while the panel is open.
+    setInterval(() => {
+        if (!panel.classList.contains('open')) return;
+        const routeKey = routeKeyNow();
+        if (routeKey !== lastPanelRouteKey) renderAll();
+    }, 1000);
 
     // Refresh Tickety inactivity warnings while the panel is open.
     // The 15-second check makes the 6-day warning appear without a Discord refresh.
