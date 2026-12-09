@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.1.2
-// @description  Floating Discord channel shortcuts with running status indicator
+// @version      1.2.0
+// @description  Discord channel shortcuts and Tickety tab with running status indicator
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
 // @match        https://canary.discord.com/*
@@ -17,7 +17,7 @@
 
     if (document.getElementById('dcsp-root')) return;
 
-    const VERSION = '1.1.2';
+    const VERSION = '1.2.0';
     const KEY = 'dcsp_v1_data';
 
     let data;
@@ -66,7 +66,7 @@
         #dcsp-status {
             position: fixed;
             left: 12px;
-            bottom: 10px;
+            top: 10px;
             z-index: 999998;
             padding: 5px 8px;
             border: 1px solid #3f4147;
@@ -169,6 +169,52 @@
 
         .dcsp-header button:hover {
             color: white;
+        }
+
+        .dcsp-tabs {
+            display: flex;
+            flex-shrink: 0;
+            gap: 6px;
+            padding: 9px 10px 0;
+            background: #2b2d31;
+        }
+
+        .dcsp-tab {
+            flex: 1;
+            padding: 8px 10px;
+            border: 0;
+            border-bottom: 2px solid transparent;
+            border-radius: 5px 5px 0 0;
+            background: transparent;
+            color: #b5bac1;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .dcsp-tab.active {
+            border-bottom-color: #5865f2;
+            background: #383a40;
+            color: #ffffff;
+        }
+
+        .dcsp-tab-panel {
+            display: none;
+            flex-direction: column;
+            min-height: 0;
+            flex: 1;
+        }
+
+        .dcsp-tab-panel.active {
+            display: flex;
+        }
+
+        #dcsp-tickety-content {
+            min-height: 140px;
+            padding: 18px 12px;
+            color: #b5bac1;
+            font-size: 12px;
+            text-align: center;
         }
 
         #dcsp-search {
@@ -297,11 +343,20 @@
                 <span>CHANNEL SHORTCUTS</span>
                 <button id="dcsp-close" title="Minimize">−</button>
             </div>
-            <input id="dcsp-search"
-                placeholder="Search channels..."
-                autocomplete="off">
-            <div id="dcsp-list"></div>
-            <button id="dcsp-add">+ Add Current Channel</button>
+            <div class="dcsp-tabs" role="tablist" aria-label="Shortcut sections">
+                <button class="dcsp-tab active" id="dcsp-tab-channels" role="tab" aria-selected="true">Channels</button>
+                <button class="dcsp-tab" id="dcsp-tab-tickety" role="tab" aria-selected="false">Tickety</button>
+            </div>
+            <section class="dcsp-tab-panel active" id="dcsp-channels-panel" role="tabpanel">
+                <input id="dcsp-search"
+                    placeholder="Search channels..."
+                    autocomplete="off">
+                <div id="dcsp-list"></div>
+                <button id="dcsp-add">+ Add Current Channel</button>
+            </section>
+            <section class="dcsp-tab-panel" id="dcsp-tickety-panel" role="tabpanel">
+                <div id="dcsp-tickety-content">Tickety tab</div>
+            </section>
         </div>
         <button id="dcsp-toggle" title="Channel Shortcuts">#</button>
     `;
@@ -319,6 +374,24 @@
     const search = root.querySelector('#dcsp-search');
     const list = root.querySelector('#dcsp-list');
     const add = root.querySelector('#dcsp-add');
+    const channelsTab = root.querySelector('#dcsp-tab-channels');
+    const ticketyTab = root.querySelector('#dcsp-tab-tickety');
+    const channelsPanel = root.querySelector('#dcsp-channels-panel');
+    const ticketyPanel = root.querySelector('#dcsp-tickety-panel');
+
+    function activateTab(name) {
+        const channelsActive = name === 'channels';
+        channelsTab.classList.toggle('active', channelsActive);
+        ticketyTab.classList.toggle('active', !channelsActive);
+        channelsTab.setAttribute('aria-selected', String(channelsActive));
+        ticketyTab.setAttribute('aria-selected', String(!channelsActive));
+        channelsPanel.classList.toggle('active', channelsActive);
+        ticketyPanel.classList.toggle('active', !channelsActive);
+        requestAnimationFrame(positionPanel);
+    }
+
+    channelsTab.addEventListener('click', () => activateTab('channels'));
+    ticketyTab.addEventListener('click', () => activateTab('tickety'));
 
     function applyPosition() {
         const maxLeft = Math.max(0, window.innerWidth - 50);
