@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.6.1
+// @version      1.6.2
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.6.1';
+    const VERSION = '1.6.2';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -75,8 +75,10 @@
             await fileWriteQueue;
             const button = document.getElementById('dcsp-local-db');
             if (button) button.textContent = 'Local DB Connected';
+            setDatabaseStatus('connected', 'saved');
         } catch (error) {
             console.error('[super_discord] local database write failed:',error);
+            setDatabaseStatus('failed', 'write error');
             const button = document.getElementById('dcsp-local-db');
             if (button) button.textContent = 'Reconnect Local DB';
             statusMessage('Local file save failed — reconnect required');
@@ -85,6 +87,40 @@
     function statusMessage(message) {
         const node = document.getElementById('dcsp-status');
         if (node) node.textContent = message + ' · v' + VERSION;
+    }
+    let databaseStatusCheckRunning = false;
+    function setDatabaseStatus(state, detail) {
+        const node = document.getElementById('dcsp-db-status');
+        if (!node) return;
+        node.dataset.state = state;
+        node.textContent = (state === 'connected' ? 'LOCAL DB: CONNECTED' :
+            state === 'checking' ? 'LOCAL DB: CHECKING…' :
+            state === 'failed' ? 'LOCAL DB: SAVE FAILED' :
+            'LOCAL DB: NOT CONNECTED') + (detail ? ' · ' + detail : '');
+    }
+    async function monitorDatabasePermission() {
+        if (databaseStatusCheckRunning) return;
+        databaseStatusCheckRunning = true;
+        try {
+            if (!localFileHandle) {
+                setDatabaseStatus('disconnected');
+                return;
+            }
+            const permission = await localFileHandle.queryPermission({mode:'readwrite'});
+            if (permission === 'granted') {
+                setDatabaseStatus('connected');
+            } else {
+                setDatabaseStatus('disconnected', 'permission required');
+                const button = document.getElementById('dcsp-local-db');
+                if (button) button.textContent = 'Reconnect Local DB';
+            }
+        } catch (error) {
+            setDatabaseStatus('failed', 'file unavailable');
+            const button = document.getElementById('dcsp-local-db');
+            if (button) button.textContent = 'Reconnect Local DB';
+        } finally {
+            databaseStatusCheckRunning = false;
+        }
     }
     const save = () => {
         try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (error) { console.warn('[super_discord] local cache write failed:',error); }
@@ -97,6 +133,7 @@
             localFileHandle = handle;
             const permission = await handle.queryPermission({mode:'readwrite'});
             if (permission !== 'granted') {
+                setDatabaseStatus('disconnected', 'permission required');
                 const button = document.getElementById('dcsp-local-db');
                 if (button) button.textContent = 'Reconnect Local DB';
                 statusMessage('Local database needs permission — reconnect');
@@ -110,14 +147,17 @@
                 applyPosition();
                 const button = document.getElementById('dcsp-local-db');
                 if (button) button.textContent = 'Local DB Connected';
+                setDatabaseStatus('connected', 'permission active');
                 statusMessage('Local database loaded');
             } else {
+                setDatabaseStatus('failed', 'invalid database file');
                 statusMessage('Local database file is invalid — reconnect to repair');
                 localFileHandle = null;
             }
         } catch (error) {
             console.warn('[super_discord] could not restore local database:',error);
             localFileHandle = null;
+            setDatabaseStatus('disconnected', 'unavailable');
             statusMessage('Local database unavailable — reconnect');
         }
     }
@@ -157,6 +197,12 @@
         :root{--dcsp-bg:#202127;--dcsp-surface:#262830;--dcsp-raised:#2c2f38;--dcsp-line:#393d48;--dcsp-text:#e7e9ef;--dcsp-muted:#969cab;--dcsp-accent:#7885f5;--dcsp-accent-soft:rgba(120,133,245,.13);--dcsp-danger:#e47d86}
         #dcsp-status{position:fixed;left:12px;top:10px;z-index:999998;padding:5px 8px;border:1px solid rgba(255,255,255,.08);border-radius:6px;background:rgba(28,29,35,.78);color:#aeb3c0;font:10px/1.3 Arial,sans-serif;letter-spacing:.02em;pointer-events:none;user-select:none;backdrop-filter:blur(10px)}
         #dcsp-status:before{content:'';display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:#67c995;vertical-align:1px}
+        #dcsp-db-status{position:fixed;left:12px;top:38px;z-index:999998;padding:6px 9px;border:1px solid rgba(255,255,255,.12);border-radius:6px;background:rgba(28,29,35,.9);color:#d5d8e0;font:10px/1.3 Arial,sans-serif;font-weight:650;letter-spacing:.035em;pointer-events:none;user-select:none;backdrop-filter:blur(10px)}
+        #dcsp-db-status:before{content:'';display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:#969cab;vertical-align:0}
+        #dcsp-db-status[data-state="connected"]:before{background:#67c995;box-shadow:0 0 7px rgba(103,201,149,.55)}
+        #dcsp-db-status[data-state="disconnected"]:before{background:#e5b45f}
+        #dcsp-db-status[data-state="failed"]:before{background:#e47d86;box-shadow:0 0 7px rgba(228,125,134,.5)}
+        #dcsp-db-status[data-state="checking"]:before{background:#8da6e8}
         #dcsp-root{position:fixed;z-index:999999;width:50px;height:50px}
         #dcsp-toggle{position:relative;z-index:1000001;width:46px;height:46px;margin:2px;border:2px solid #f2cf45;border-radius:14px;background:#2463eb;color:#fff;font-size:21px;font-weight:600;cursor:grab;box-shadow:0 4px 16px rgba(20,83,210,.38),0 0 0 1px rgba(242,207,69,.18);touch-action:none;transition:background .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease}
         #dcsp-toggle:hover{background:#3475ff;border-color:#ffe36a;transform:translateY(-1px);box-shadow:0 7px 20px rgba(20,83,210,.48),0 0 0 2px rgba(242,207,69,.12)}
@@ -258,6 +304,13 @@
     const status = document.createElement('div');
     status.id = 'dcsp-status'; status.textContent = 'super_discord is running · v' + VERSION;
     document.body.appendChild(status);
+    const databaseStatus = document.createElement('div');
+    databaseStatus.id = 'dcsp-db-status';
+    databaseStatus.dataset.state = 'checking';
+    databaseStatus.textContent = 'LOCAL DB: CHECKING…';
+    document.body.appendChild(databaseStatus);
+    monitorDatabasePermission();
+    setInterval(monitorDatabasePermission, 5000);
 
     // Discord is a single-page app and may replace its page containers.
     // Keep the floating launcher and running indicator mounted across rerenders.
@@ -320,6 +373,7 @@
                     await storeFileHandle(handle);
                     await writeExternalDatabase();
                     localDbButton.textContent = 'Local DB Connected';
+                    setDatabaseStatus('connected', 'permission active');
                     statusMessage('Local database connected');
                     return;
                 }
@@ -348,6 +402,7 @@
             await storeFileHandle(handle);
             await writeExternalDatabase();
             localDbButton.textContent = 'Local DB Connected';
+            setDatabaseStatus('connected', 'permission active');
             statusMessage('Local database connected — automatic saving enabled');
         } catch (error) {
             console.error('[super_discord] local database connection failed:',error);
