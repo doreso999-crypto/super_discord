@@ -2,7 +2,7 @@
 // @name         Super Discord
 // @namespace    doreso999-crypto
 // @version      1.3.3
-// @description  Loads the latest Super Discord source from GitHub
+// @description  Discord channel shortcuts with running status indicator
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
 // @match        https://canary.discord.com/*
