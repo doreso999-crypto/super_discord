@@ -107,6 +107,8 @@
             if (validDatabase(imported)) {
                 data = {...imported,channels:imported.channels,tickety:imported.tickety,history:Array.isArray(imported.history)?imported.history:[],position:imported.position || data.position};
                 applyPosition();
+                const button = document.getElementById('dcsp-local-db');
+                if (button) button.textContent = 'Local DB Connected';
                 statusMessage('Local database loaded');
             } else {
                 statusMessage('Local database file is invalid — reconnect to repair');
