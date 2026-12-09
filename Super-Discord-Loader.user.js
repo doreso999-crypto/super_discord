@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.0.0
+// @version      1.2.0
 // @description  Loads Super Discord directly from the GitHub repository
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
