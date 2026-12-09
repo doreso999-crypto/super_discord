@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.3.7
+// @version      1.3.8
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -15,7 +15,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.3.7';
+    const VERSION = '1.3.8';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -108,7 +108,7 @@
     root.id = 'dcsp-root';
     root.innerHTML = `
       <div id="dcsp-panel">
-        <div class="dcsp-header"><span>SUPER DISCORD SHORTCUTS</span><button id="dcsp-close" title="Minimize">−</button></div>
+        <div class="dcsp-header"><span>SUPER DISCORD SHORTCUTS</span></div>
         <div class="dcsp-tabs" role="tablist">
           <button class="dcsp-tab active" id="dcsp-tab-channels" role="tab" aria-selected="true">Channels</button>
           <button class="dcsp-tab" id="dcsp-tab-tickety" role="tab" aria-selected="false">Tickety</button>
@@ -186,9 +186,6 @@
     function expand() { panel.classList.add('open'); toggle.textContent = '×'; renderAll(); requestAnimationFrame(positionPanel); }
     function collapse() { panel.classList.remove('open'); toggle.textContent = '#'; }
     toggle.addEventListener('click', () => panel.classList.contains('open') ? collapse() : expand());
-    root.querySelector('#dcsp-close').addEventListener('click', collapse);
-    document.addEventListener('pointerdown', e => { if (panel.classList.contains('open') && !root.contains(e.target) && !panel.contains(e.target)) collapse(); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') collapse(); });
 
     function normalize(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,''); }
     function editDistance(a,b) {
@@ -222,7 +219,10 @@
             if(entry.activity || (tab==='tickety' && entry.unread)){const badge=document.createElement('span');badge.className='dcsp-unread';badge.textContent='NEW ACTIVITY';name.appendChild(badge);}
             const meta=document.createElement('div');meta.className='dcsp-meta';
             const created=entry.createdAt ? 'Created: '+dateLabel(entry.createdAt)+' ('+relativeAge(entry.createdAt)+')' : 'Created: unavailable';
-            meta.textContent=created+'  ·  Added: '+dateLabel(entry.addedAt)+'  ·  Last visited: '+(entry.lastVisitedAt?relativeAge(entry.lastVisitedAt):'Never')+(entry.activity?'  ·  New message activity detected':'')+(tab==='tickety'&&entry.unread?'  ·  Unread activity detected':'');
+            const details = tab === 'channels'
+                ? 'Added: '+dateLabel(entry.addedAt)
+                : created+'  ·  Added: '+dateLabel(entry.addedAt)+'  ·  Last visited: '+(entry.lastVisitedAt?relativeAge(entry.lastVisitedAt):'Never');
+            meta.textContent=details+(entry.activity?'  ·  New message activity detected':'')+(tab==='tickety'&&entry.unread?'  ·  Unread activity detected':'');
             wrap.append(name,meta);
             const actions=document.createElement('div');actions.className='dcsp-actions';
             const action=(label,title,handler,extra='')=>{const b=document.createElement('button');b.className='dcsp-action '+extra;b.textContent=label;b.title=title;b.addEventListener('click',e=>{e.stopPropagation();handler();});actions.appendChild(b);};
