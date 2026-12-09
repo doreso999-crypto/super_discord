@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.6.7
+// @version      1.6.8
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.6.7';
+    const VERSION = '1.6.8';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -182,10 +182,18 @@
         try { return Number((BigInt(id) >> 22n) + 1420070400000n); } catch { return null; }
     };
     function channelName() {
-        for (const s of ['[data-channel-name]', 'main h1', 'header h1', 'section[aria-label] h1']) {
-            const el = document.querySelector(s);
-            const n = el?.getAttribute('data-channel-name') || el?.textContent?.trim();
-            if (n && n.length < 100) return n.replace(/^#\s*/, '');
+        // Discord's current thread/channel header uses this heading structure.
+        const selectors = [
+            'h3[aria-hidden="true"][data-text-variant="heading-xxl/semibold"]',
+            '[data-channel-name]',
+            'main h1',
+            'header h1',
+            'section[aria-label] h1'
+        ];
+        for (const selector of selectors) {
+            const el = document.querySelector(selector);
+            const n = (el?.getAttribute('data-channel-name') || el?.textContent || '').trim();
+            if (n && n.length < 150 && !/^Channel \d+$/.test(n)) return n.replace(/^#\s*/, '');
         }
         return 'Channel ' + (currentRoute()?.id || '');
     }
