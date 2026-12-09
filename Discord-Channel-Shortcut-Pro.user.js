@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.6.4';
+    const VERSION = '1.6.5';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -305,7 +305,7 @@
     root.id = 'dcsp-root';
     root.innerHTML = `
       <div id="dcsp-panel">
-        <div class="dcsp-header"><span>SUPER DISCORD SHORTCUTS</span><div class="dcsp-header-actions"><button type="button" class="dcsp-action" id="dcsp-local-db">Connect Local DB</button><button type="button" class="dcsp-action" id="dcsp-export">Export DB</button><button type="button" class="dcsp-action" id="dcsp-import">Import DB</button><input id="dcsp-import-file" type="file" accept="application/json,.json" hidden></div></div>
+        <div class="dcsp-header"><span>SUPER DISCORD SHORTCUTS</span><div class="dcsp-header-actions"><button type="button" class="dcsp-action" id="dcsp-local-db">Connect Local DB</button><button type="button" class="dcsp-action" id="dcsp-load-db">Load Database</button><button type="button" class="dcsp-action" id="dcsp-choose-location">Choose Location</button><button type="button" class="dcsp-action" id="dcsp-open-location" title="Browse to the database folder (the browser cannot directly reveal it in File Explorer)">Open File Location</button><button type="button" class="dcsp-action" id="dcsp-export">Export DB</button><button type="button" class="dcsp-action" id="dcsp-import">Import DB</button><input id="dcsp-import-file" type="file" accept="application/json,.json" hidden></div></div>
         <div class="dcsp-db-inline-wrap"><span id="dcsp-db-inline" data-state="checking">CHECKING…</span><button type="button" id="dcsp-db-reconnect">Reconnect / Sync</button></div>
         <div class="dcsp-tabs" role="tablist">
           <button class="dcsp-tab active" id="dcsp-tab-channels" role="tab" aria-selected="true">Channels</button>
@@ -371,6 +371,84 @@
     refs.tickety.button.addEventListener('click', () => activateTab('tickety'));
     refs.history.button.addEventListener('click', () => activateTab('history'));
 
+    const pageWindow = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+    const loadDatabaseButton = root.querySelector('#dcsp-load-db');
+    const chooseLocationButton = root.querySelector('#dcsp-choose-location');
+    const openLocationButton = root.querySelector('#dcsp-open-location');
+    function applyImportedDatabase(imported) {
+        data = {...imported,channels:imported.channels,tickety:imported.tickety,history:Array.isArray(imported.history)?imported.history:[],position:imported.position || data.position};
+        applyPosition();
+        save();
+        renderAll();
+    }
+    loadDatabaseButton.addEventListener('click', async () => {
+        try {
+            if (typeof pageWindow.showOpenFilePicker !== 'function') throw new Error('This browser does not support the file picker API. Use Microsoft Edge or Chrome.');
+            const handles = await Reflect.apply(pageWindow.showOpenFilePicker,pageWindow,[{multiple:false,types:[{description:'Super Discord database',accept:{'application/json':['.json']}}]}]);
+            const handle = handles[0];
+            const file = await handle.getFile();
+            const parsed = JSON.parse(await file.text());
+            const imported = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+            if (!validDatabase(imported)) throw new Error('The selected file is not a valid Super Discord database.');
+            if (!confirm('Load this database and replace the current in-browser data?')) return;
+            applyImportedDatabase(imported);
+            statusMessage('Database loaded from selected file');
+            setDatabaseStatus('disconnected','loaded into browser · choose a save location');
+        } catch (error) {
+            if (error?.name === 'AbortError') return;
+            console.error('[super_discord] database load failed:',error);
+            alert('Could not load database: ' + (error?.message || error));
+        }
+    });
+    chooseLocationButton.addEventListener('click', async () => {
+        try {
+            if (typeof pageWindow.showSaveFilePicker !== 'function') throw new Error('This browser does not support the file picker API. Use Microsoft Edge or Chrome.');
+            const handle = await Reflect.apply(pageWindow.showSaveFilePicker,pageWindow,[{suggestedName:'super-discord-database.json',types:[{description:'Super Discord database',accept:{'application/json':['.json']}}]}]);
+            const file = await handle.getFile();
+            if (file.size) {
+                let parsed;
+                try { parsed = JSON.parse(await file.text()); } catch {}
+                const imported = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+                if (validDatabase(imported)) {
+                    if (confirm('This file contains a Super Discord database. Load it before connecting?')) applyImportedDatabase(imported);
+                    else if (!confirm('Keep the current data and overwrite the selected file?')) return;
+                } else if (!confirm('The selected file is not a valid database. Overwrite it with the current data?')) return;
+            }
+            localFileHandle = handle;
+            await storeFileHandle(handle);
+            const saved = await writeExternalDatabase();
+            if (saved) {
+                localDbButton.textContent = 'Local DB Connected';
+                setDatabaseStatus('connected','save location selected');
+                statusMessage('Database save location selected · automatic saving enabled');
+            }
+        } catch (error) {
+            if (error?.name === 'AbortError') return;
+            console.error('[super_discord] choose database location failed:',error);
+            setDatabaseStatus('failed','could not select location');
+            alert('Could not select database location: ' + (error?.message || error));
+        }
+    });
+    openLocationButton.addEventListener('click', async () => {
+        try {
+            if (typeof pageWindow.showDirectoryPicker !== 'function') throw new Error('This browser does not support folder access. Use Microsoft Edge or Chrome.');
+            const directory = await Reflect.apply(pageWindow.showDirectoryPicker,pageWindow,[{mode:'readwrite'}]);
+            const handle = await directory.getFileHandle('super-discord-database.json',{create:true});
+            localFileHandle = handle;
+            await storeFileHandle(handle);
+            const saved = await writeExternalDatabase();
+            if (saved) {
+                localDbButton.textContent = 'Local DB Connected';
+                setDatabaseStatus('connected','folder selected · automatic saving enabled');
+                statusMessage('Database folder selected and file connected');
+            }
+        } catch (error) {
+            if (error?.name === 'AbortError') return;
+            console.error('[super_discord] browse database folder failed:',error);
+            setDatabaseStatus('failed','folder access failed');
+            alert('Could not access the selected folder: ' + (error?.message || error));
+        }
+    });
     const localDbButton = root.querySelector('#dcsp-local-db');
     root.querySelector('#dcsp-db-reconnect').addEventListener('click', () => localDbButton.click());
     localDbButton.addEventListener('click', async () => {
