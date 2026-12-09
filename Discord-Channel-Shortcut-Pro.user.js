@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.3.2
+// @version      1.3.3
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -14,7 +14,7 @@
 
 (function () {
     'use strict';
-    const VERSION = '1.3.2';
+    const VERSION = '1.3.3';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -124,6 +124,15 @@
     status.id = 'dcsp-status'; status.textContent = 'super_discord is running · v' + VERSION;
     document.body.appendChild(status);
 
+    // Discord is a single-page app and may replace its page containers.
+    // Keep the floating launcher and running indicator mounted across rerenders.
+    const mountObserver = new MutationObserver(() => {
+        if (!document.body) return;
+        if (!root.isConnected) document.body.appendChild(root);
+        if (!status.isConnected) document.body.appendChild(status);
+    });
+    mountObserver.observe(document.documentElement, {subtree:true, childList:true});
+
     const panel = root.querySelector('#dcsp-panel');
     const toggle = root.querySelector('#dcsp-toggle');
     let activeTab = 'channels';
@@ -204,7 +213,6 @@
             const grip=document.createElement('span');grip.className='dcsp-grip';grip.textContent='⠿';grip.title='Drag to reorder (Manual order)';
             const wrap=document.createElement('div');wrap.className='dcsp-name-wrap';
             const name=document.createElement('div');name.className='dcsp-name';name.textContent=entry.name;name.title=entry.name;
-            if(tab==='tickety' && entry.unread){const badge=document.createElement('span');badge.className='dcsp-unread';badge.textContent='NEW ACTIVITY';name.appendChild(badge);}
             if(tab==='tickety' && entry.unread){const badge=document.createElement('span');badge.className='dcsp-unread';badge.textContent='NEW ACTIVITY';name.appendChild(badge);}
             const meta=document.createElement('div');meta.className='dcsp-meta';
             const created=entry.createdAt ? 'Created: '+dateLabel(entry.createdAt)+' ('+relativeAge(entry.createdAt)+')' : 'Created: unavailable';
