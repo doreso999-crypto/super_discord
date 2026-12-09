@@ -1,18 +1,23 @@
 // ==UserScript==
-// @name         Discord Channel Shortcut Pro
+// @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.1.1
-// @description  Floating Discord channel shortcuts with rename and adaptive positioning
+// @version      1.1.2
+// @description  Floating Discord channel shortcuts with running status indicator
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
 // @match        https://canary.discord.com/*
 // @grant        GM_addStyle
 // @run-at       document-idle
+// @updateURL    https://raw.githubusercontent.com/doreso999-crypto/super_discord/main/Discord-Channel-Shortcut-Pro.user.js
+// @downloadURL  https://raw.githubusercontent.com/doreso999-crypto/super_discord/main/Discord-Channel-Shortcut-Pro.user.js
 // ==/UserScript==
 
 (function () {
     'use strict';
 
+    if (document.getElementById('dcsp-root')) return;
+
+    const VERSION = '1.1.2';
     const KEY = 'dcsp_v1_data';
 
     let data;
@@ -57,7 +62,33 @@
         return 'Channel ' + (currentRoute()?.id || '');
     }
 
-    GM_addStyle(\`
+    GM_addStyle(`
+        #dcsp-status {
+            position: fixed;
+            left: 12px;
+            bottom: 10px;
+            z-index: 999998;
+            padding: 5px 8px;
+            border: 1px solid #3f4147;
+            border-radius: 5px;
+            background: rgba(35, 36, 40, .88);
+            color: #b5bac1;
+            font: 11px/1.3 Arial, sans-serif;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        #dcsp-status::before {
+            content: '';
+            display: inline-block;
+            width: 6px;
+            height: 6px;
+            margin-right: 6px;
+            border-radius: 50%;
+            background: #23a559;
+            vertical-align: 1px;
+        }
+
         #dcsp-root {
             position: fixed;
             z-index: 999999;
@@ -255,12 +286,12 @@
                 opacity: 1;
             }
         }
-    \`);
+    `);
 
     const root = document.createElement('div');
     root.id = 'dcsp-root';
 
-    root.innerHTML = \`
+    root.innerHTML = `
         <div id="dcsp-panel">
             <div class="dcsp-header">
                 <span>CHANNEL SHORTCUTS</span>
@@ -273,9 +304,15 @@
             <button id="dcsp-add">+ Add Current Channel</button>
         </div>
         <button id="dcsp-toggle" title="Channel Shortcuts">#</button>
-    \`;
+    `;
 
     document.body.appendChild(root);
+
+    const status = document.createElement('div');
+    status.id = 'dcsp-status';
+    status.textContent = 'super_discord is running · v' + VERSION;
+    status.setAttribute('aria-label', 'super_discord is running, version ' + VERSION);
+    document.body.appendChild(status);
 
     const panel = root.querySelector('#dcsp-panel');
     const toggle = root.querySelector('#dcsp-toggle');
@@ -297,8 +334,8 @@
             maxTop
         ));
 
-        root.style.left = \`\${left}px\`;
-        root.style.top = \`\${top}px\`;
+        root.style.left = `${left}px`;
+        root.style.top = `${top}px`;
         root.style.right = 'auto';
         root.style.bottom = 'auto';
 
@@ -325,8 +362,8 @@
             openAbove ? spaceAbove : spaceBelow
         );
 
-        panel.style.width = \`\${panelWidth}px\`;
-        panel.style.maxHeight = \`\${availableHeight}px\`;
+        panel.style.width = `${panelWidth}px`;
+        panel.style.maxHeight = `${availableHeight}px`;
 
         const left = Math.max(
             margin,
@@ -336,15 +373,15 @@
             )
         );
 
-        panel.style.left = \`\${left}px\`;
+        panel.style.left = `${left}px`;
         panel.style.right = 'auto';
 
         if (openAbove) {
             panel.style.top = 'auto';
-            panel.style.bottom = \`\${window.innerHeight - rect.top + gap}px\`;
+            panel.style.bottom = `${window.innerHeight - rect.top + gap}px`;
         } else {
             panel.style.bottom = 'auto';
-            panel.style.top = \`\${rect.bottom + gap}px\`;
+            panel.style.top = `${rect.bottom + gap}px`;
         }
     }
 
@@ -472,7 +509,7 @@
     function navigate(channel) {
         collapse();
 
-        const path = \`/channels/\${channel.guild}/\${channel.id}\`;
+        const path = `/channels/${channel.guild}/${channel.id}`;
 
         const link = [...document.querySelectorAll('a[href]')]
             .find(a => {
@@ -565,8 +602,8 @@
             drag.top + dy
         ));
 
-        root.style.left = \`\${left}px\`;
-        root.style.top = \`\${top}px\`;
+        root.style.left = `${left}px`;
+        root.style.top = `${top}px`;
 
         positionPanel();
     });
@@ -606,5 +643,5 @@
 
     window.addEventListener('scroll', positionPanel, true);
 
-    console.log('[DCSP] Discord Channel Shortcut Pro v1.1.1 loaded.');
+    console.log('[super_discord] v' + VERSION + ' loaded successfully.');
 })();
