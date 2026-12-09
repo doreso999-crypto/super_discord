@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version 1.7.7
+// @version 1.7.8
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.7.7';
+    const VERSION = '1.7.8';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -89,6 +89,20 @@
     function statusMessage(message) {
         const node = document.getElementById('dcsp-status');
         if (node) node.textContent = message + ' · v' + VERSION;
+    }
+    let toastTimer = null;
+    function showToast(message, type = 'success') {
+        let node = document.getElementById('dcsp-toast');
+        if (!node) {
+            node = document.createElement('div');
+            node.id = 'dcsp-toast';
+            (document.body || document.documentElement).appendChild(node);
+        }
+        node.dataset.type = type === 'error' ? 'error' : 'success';
+        node.textContent = message;
+        node.classList.add('visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => node.classList.remove('visible'), 2600);
     }
     let databaseStatusCheckRunning = false;
     function setDatabaseStatus(state, detail) {
@@ -218,6 +232,9 @@
         :root{--dcsp-bg:#202127;--dcsp-surface:#262830;--dcsp-raised:#2c2f38;--dcsp-line:#393d48;--dcsp-text:#e7e9ef;--dcsp-muted:#969cab;--dcsp-accent:#7885f5;--dcsp-accent-soft:rgba(120,133,245,.13);--dcsp-danger:#e47d86}
         #dcsp-status{position:fixed;left:12px;top:10px;z-index:999998;padding:5px 8px;border:1px solid rgba(255,255,255,.08);border-radius:6px;background:rgba(28,29,35,.78);color:#aeb3c0;font:10px/1.3 Arial,sans-serif;letter-spacing:.02em;pointer-events:none;user-select:none;backdrop-filter:blur(10px)}
         #dcsp-status:before{content:'';display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:#67c995;vertical-align:1px}
+        #dcsp-toast{position:fixed;left:50%;bottom:24px;z-index:2147483646;max-width:min(420px,calc(100vw - 32px));padding:11px 16px;border:1px solid rgba(93,190,130,.42);border-radius:8px;background:#183b2a;color:#c8f5d8;font:600 12px/1.4 Arial,sans-serif;box-shadow:0 5px 18px rgba(0,0,0,.24);opacity:0;visibility:hidden;transform:translate(-50%,8px);transition:opacity .16s ease,transform .16s ease,visibility .16s}
+        #dcsp-toast[data-type="error"]{border-color:rgba(235,91,101,.5);background:#451f25;color:#ffd1d4}
+        #dcsp-toast.visible{opacity:1;visibility:visible;transform:translate(-50%,0)}
         #dcsp-root{position:fixed;z-index:999999;width:50px;height:50px}
         #dcsp-toggle{position:relative;z-index:1000001;width:46px;height:46px;margin:2px;border:2px solid #f2cf45;border-radius:14px;background:#2463eb;color:#fff;font-size:21px;font-weight:600;cursor:grab;box-shadow:0 4px 16px rgba(20,83,210,.38),0 0 0 1px rgba(242,207,69,.18);touch-action:none;transition:background .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease}
         #dcsp-toggle:hover{background:#3475ff;border-color:#ffe36a;transform:translateY(-1px);box-shadow:0 7px 20px rgba(20,83,210,.48),0 0 0 2px rgba(242,207,69,.12)}
@@ -616,13 +633,13 @@
         }else{
             addOption('Rename',()=>{
                 const value=prompt('Enter a new shortcut name:',entry.name);if(value===null)return;
-                const clean=value.trim();if(!clean){alert('Name cannot be empty.');return;}
+                const clean=value.trim();if(!clean){showToast('Name cannot be empty.','error');return;}
                 entry.name=clean;save();render(tab);
             });
             const destination=tab==='channels'?'tickety':'channels';
             const destinationLabel=destination==='tickety'?'Tickety':'Channels';
             addOption('Move to '+destinationLabel,()=>{
-                if(data[destination].some(x=>x.guild===entry.guild&&x.id===entry.id)){alert('This channel is already saved in '+destinationLabel+'.');return;}
+                if(data[destination].some(x=>x.guild===entry.guild&&x.id===entry.id)){showToast('Already saved in '+destinationLabel+'.','error');return;}
                 data[tab]=data[tab].filter(x=>!(x.guild===entry.guild&&x.id===entry.id));
                 data[destination].push(entry);save();renderAll();
             });
@@ -812,12 +829,18 @@
         attachmentBaseline = current;
         if (!fresh.length || !entries.length) return;
         const now = Date.now();
+        let detectedAnyNew = false;
         for (const entry of entries) {
+            const known = new Set(entry.uploadKeys || []);
+            const unseen = fresh.filter(key => !known.has(key));
+            if (!unseen.length) continue;
+            detectedAnyNew = true;
             entry.uploadActivity = true;
             entry.uploadDetectedAt = now;
-            entry.uploadCount = (entry.uploadCount || 0) + fresh.length;
-            entry.uploadKeys = [...new Set([...(entry.uploadKeys || []), ...fresh])].slice(-30);
+            entry.uploadCount = (entry.uploadCount || 0) + unseen.length;
+            entry.uploadKeys = [...new Set([...(entry.uploadKeys || []), ...unseen])].slice(-100);
         }
+        if (!detectedAnyNew) return;
         save();
         if (panel.classList.contains('open')) render('tickety');
     }
@@ -883,6 +906,8 @@
             if (!/^\d+$/.test(id)) continue;
             const savedEntries = entries.filter(item => String(item.id) === id);
             if (!savedEntries.length) continue;
+            const activeRouteNow = currentRoute();
+            if (activeRouteNow && savedEntries.some(item => item.guild === activeRouteNow.guild && item.id === activeRouteNow.id)) continue;
             const row = node.closest('li[role="listitem"]') || node.parentElement;
             const aria = (node.getAttribute('aria-label') || '') + ' ' + (row?.getAttribute('aria-label') || '');
             const classes = [node, row, ...((row || node).querySelectorAll ? (row || node).querySelectorAll('[class]') : [])]
@@ -1035,11 +1060,13 @@
         refs[tab].sort.addEventListener('change',()=>render(tab));
         if (!refs[tab].add) continue;
         refs[tab].add.addEventListener('click',()=>{
-            const route=currentRoute();if(!route){alert('Open a Discord channel or thread first.');return;}
-            if(data[tab].some(c=>c.id===route.id&&c.guild===route.guild)){alert('This shortcut is already saved in this tab.');return;}
+            const route=currentRoute();
+            if(!route){showToast('Open a Discord channel or thread first.','error');return;}
+            if(data[tab].some(c=>c.id===route.id&&c.guild===route.guild)){showToast('This channel is already saved in '+(tab==='tickety'?'Tickety':'Channels')+'.','error');return;}
             const now=Date.now();
             data[tab].push({id:route.id,guild:route.guild,name:channelName(),addedAt:now,createdAt:discordCreatedAt(route.id),lastVisitedAt:null,lastMessageId:latestVisibleMessageId()});
             save();render(tab);
+            showToast('Added to '+(tab==='tickety'?'Tickety':'Channels')+'.','success');
         });
     }
 
