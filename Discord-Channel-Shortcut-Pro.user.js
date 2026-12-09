@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.6.2
+// @version      1.6.3
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.6.2';
+    const VERSION = '1.6.3';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -31,6 +31,7 @@
     data.position = data.position || { left: window.innerWidth - 74, top: window.innerHeight - 74 };
 
     let localFileHandle = null;
+    let externalDatabaseDirty = false;
     let fileWriteQueue = Promise.resolve();
     let databaseReady = Promise.resolve();
     const DB_HANDLE_KEY = 'database';
@@ -64,7 +65,8 @@
     const validDatabase = value => !!value && Array.isArray(value.channels) && Array.isArray(value.tickety) && (value.history === undefined || Array.isArray(value.history));
     const databasePayload = () => ({app:'Super Discord',schemaVersion:1,exportedAt:new Date().toISOString(),data});
     async function writeExternalDatabase() {
-        if (!localFileHandle) return;
+        if (!localFileHandle) { externalDatabaseDirty = true; setDatabaseStatus('disconnected', 'changes saved in browser only'); return false; }
+        externalDatabaseDirty = true;
         const snapshot = JSON.stringify(databasePayload(),null,2);
         fileWriteQueue = fileWriteQueue.catch(() => {}).then(async () => {
             const writable = await localFileHandle.createWritable();
@@ -74,14 +76,17 @@
         try {
             await fileWriteQueue;
             const button = document.getElementById('dcsp-local-db');
+            externalDatabaseDirty = false;
             if (button) button.textContent = 'Local DB Connected';
-            setDatabaseStatus('connected', 'saved');
+            setDatabaseStatus('connected', 'all changes saved');
+            return true;
         } catch (error) {
             console.error('[super_discord] local database write failed:',error);
             setDatabaseStatus('failed', 'write error');
             const button = document.getElementById('dcsp-local-db');
             if (button) button.textContent = 'Reconnect Local DB';
-            statusMessage('Local file save failed — reconnect required');
+            statusMessage('Local file save failed — browser backup retained; reconnect required');
+            return false;
         }
     }
     function statusMessage(message) {
@@ -90,13 +95,15 @@
     }
     let databaseStatusCheckRunning = false;
     function setDatabaseStatus(state, detail) {
-        const node = document.getElementById('dcsp-db-status');
-        if (!node) return;
-        node.dataset.state = state;
-        node.textContent = (state === 'connected' ? 'LOCAL DB: CONNECTED' :
-            state === 'checking' ? 'LOCAL DB: CHECKING…' :
-            state === 'failed' ? 'LOCAL DB: SAVE FAILED' :
-            'LOCAL DB: NOT CONNECTED') + (detail ? ' · ' + detail : '');
+        const nodes = [document.getElementById('dcsp-db-status'), document.getElementById('dcsp-db-inline')].filter(Boolean);
+        const label = (state === 'connected' ? 'CONNECTED' :
+            state === 'checking' ? 'CHECKING…' :
+            state === 'failed' ? 'SAVE FAILED' :
+            'NOT CONNECTED') + (detail ? ' · ' + detail : '');
+        for (const node of nodes) {
+            node.dataset.state = state;
+            node.textContent = label;
+        }
     }
     async function monitorDatabasePermission() {
         if (databaseStatusCheckRunning) return;
@@ -108,9 +115,14 @@
             }
             const permission = await localFileHandle.queryPermission({mode:'readwrite'});
             if (permission === 'granted') {
-                setDatabaseStatus('connected');
+                if (externalDatabaseDirty) {
+                    setDatabaseStatus('checking', 'syncing pending changes');
+                    await writeExternalDatabase();
+                } else {
+                    setDatabaseStatus('connected', 'permission active');
+                }
             } else {
-                setDatabaseStatus('disconnected', 'permission required');
+                setDatabaseStatus('disconnected', externalDatabaseDirty ? 'permission required · changes saved in browser only' : 'permission required');
                 const button = document.getElementById('dcsp-local-db');
                 if (button) button.textContent = 'Reconnect Local DB';
             }
@@ -123,8 +135,15 @@
         }
     }
     const save = () => {
-        try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (error) { console.warn('[super_discord] local cache write failed:',error); }
+        try {
+            localStorage.setItem(KEY, JSON.stringify(data));
+        } catch (error) {
+            console.error('[super_discord] local cache write failed:',error);
+            statusMessage('WARNING: browser backup failed — export your database immediately');
+        }
+        externalDatabaseDirty = true;
         if (localFileHandle) writeExternalDatabase();
+        else setDatabaseStatus('disconnected', 'changes saved in browser only · connect DB to sync');
     };
     async function restoreExternalDatabase() {
         try {
@@ -214,6 +233,15 @@
         .dcsp-header-actions{display:flex;align-items:center;gap:8px}
         .dcsp-header-actions .dcsp-action{border:1px solid var(--dcsp-line);border-radius:7px;background:transparent;color:#c5c9d4;font-size:12px;font-weight:550;padding:8px 11px;line-height:1.2;transition:all .18s ease}
         .dcsp-header-actions .dcsp-action:hover{background:var(--dcsp-raised);border-color:#555b6b;color:#fff}
+        .dcsp-db-inline-wrap{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 16px;background:#1d1f25;border-bottom:1px solid var(--dcsp-line);font-size:11px}
+        #dcsp-db-inline{min-width:0;color:#d5d8e0;font-weight:650;letter-spacing:.025em}
+        #dcsp-db-inline:before{content:'';display:inline-block;width:7px;height:7px;margin-right:8px;border-radius:50%;background:#969cab;vertical-align:0}
+        #dcsp-db-inline[data-state="connected"]:before{background:#67c995;box-shadow:0 0 7px rgba(103,201,149,.55)}
+        #dcsp-db-inline[data-state="disconnected"]:before{background:#e5b45f}
+        #dcsp-db-inline[data-state="failed"]:before{background:#e47d86;box-shadow:0 0 7px rgba(228,125,134,.5)}
+        #dcsp-db-inline[data-state="checking"]:before{background:#8da6e8}
+        #dcsp-db-reconnect{flex-shrink:0;border:1px solid var(--dcsp-line);border-radius:6px;background:#292c34;color:#e7e9ef;padding:5px 9px;font-size:10px;font-weight:600;cursor:pointer}
+        #dcsp-db-reconnect:hover{background:#363a45;border-color:#626a7a}
         .dcsp-history-note{color:var(--dcsp-muted);font-size:12px;margin-top:5px}
         .dcsp-tabs{display:flex;gap:5px;padding:13px 16px 0;background:var(--dcsp-bg);border-bottom:1px solid var(--dcsp-line)}
         .dcsp-tab{position:relative;flex:1;padding:11px 12px 13px;border:0;border-radius:7px 7px 0 0;background:transparent;color:var(--dcsp-muted);cursor:pointer;font-size:13px;font-weight:550;transition:color .18s ease,background .18s ease}
@@ -279,6 +307,7 @@
     root.innerHTML = `
       <div id="dcsp-panel">
         <div class="dcsp-header"><span>SUPER DISCORD SHORTCUTS</span><div class="dcsp-header-actions"><button type="button" class="dcsp-action" id="dcsp-local-db">Connect Local DB</button><button type="button" class="dcsp-action" id="dcsp-export">Export DB</button><button type="button" class="dcsp-action" id="dcsp-import">Import DB</button><input id="dcsp-import-file" type="file" accept="application/json,.json" hidden></div></div>
+        <div class="dcsp-db-inline-wrap"><span id="dcsp-db-inline" data-state="checking">CHECKING…</span><button type="button" id="dcsp-db-reconnect">Reconnect / Sync</button></div>
         <div class="dcsp-tabs" role="tablist">
           <button class="dcsp-tab active" id="dcsp-tab-channels" role="tab" aria-selected="true">Channels</button>
           <button class="dcsp-tab" id="dcsp-tab-tickety" role="tab" aria-selected="false">Tickety</button>
@@ -349,6 +378,7 @@
     refs.history.button.addEventListener('click', () => activateTab('history'));
 
     const localDbButton = root.querySelector('#dcsp-local-db');
+    root.querySelector('#dcsp-db-reconnect').addEventListener('click', () => localDbButton.click());
     localDbButton.addEventListener('click', async () => {
         try {
             const pageWindow = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
@@ -406,7 +436,8 @@
             statusMessage('Local database connected — automatic saving enabled');
         } catch (error) {
             console.error('[super_discord] local database connection failed:',error);
-            alert('Could not connect the local database: ' + (error?.message || error));
+            setDatabaseStatus('failed', 'connection error · browser backup retained');
+            alert('Could not connect the local database: ' + (error?.message || error) + '\n\nYour latest changes remain in browser storage if that storage is available. Reconnect the database to sync them, or use Export DB as an extra backup.');
         }
     });
     const exportButton = root.querySelector('#dcsp-export');
