@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.5.2
+// @version      1.5.3
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -15,7 +15,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.5.2';
+    const VERSION = '1.5.3';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -469,11 +469,58 @@
     window.addEventListener('popstate', () => { scanDiscordUnreadState(); queueMessageActivityScan(); });
 
     let pendingTicketClose = null;
+    // Capture the channel Discord creates after the Monitoring Issues button is clicked.
+    let pendingMonitoringCapture = null;
+    setInterval(() => {
+        if (!pendingMonitoringCapture) return;
+        if (Date.now() - pendingMonitoringCapture.startedAt > 60000) {
+            pendingMonitoringCapture = null;
+            return;
+        }
+        const route = currentRoute();
+        if (!route || (route.guild === pendingMonitoringCapture.before.guild && route.id === pendingMonitoringCapture.before.id)) {
+            pendingMonitoringCapture.candidate = null;
+            pendingMonitoringCapture.candidateSince = 0;
+            return;
+        }
+        const key = route.guild + ':' + route.id;
+        if (pendingMonitoringCapture.candidate !== key) {
+            pendingMonitoringCapture.candidate = key;
+            pendingMonitoringCapture.candidateSince = Date.now();
+            return;
+        }
+        if (Date.now() - pendingMonitoringCapture.candidateSince < 900) return;
+        const now = Date.now();
+        if (!data.tickety.some(item => item.guild === route.guild && item.id === route.id)) {
+            data.tickety.push({
+                id: route.id,
+                guild: route.guild,
+                name: channelName(),
+                addedAt: now,
+                createdAt: discordCreatedAt(route.id),
+                lastVisitedAt: now,
+                lastMessageId: latestVisibleMessageId()
+            });
+            save();
+            if (panel.classList.contains('open')) renderAll();
+            status.textContent = 'Monitoring Issues channel added to Tickety · v' + VERSION;
+            setTimeout(() => { status.textContent = 'super_discord is running · v' + VERSION; }, 2500);
+        }
+        pendingMonitoringCapture = null;
+    }, 250);
     document.addEventListener('click', event => {
         const button = event.target.closest('button');
         if (!button) return;
         const label = (button.innerText || button.textContent || '').replace(/\s+/g,' ').replace('🔒','').trim();
         const route = currentRoute();
+        if (label === 'Monitoring Issues') {
+            pendingMonitoringCapture = {
+                before: route || {guild:'', id:''},
+                startedAt: Date.now(),
+                candidate: null,
+                candidateSince: 0
+            };
+        }
         if (label === 'Close' && route && data.tickety.some(x=>x.guild===route.guild && x.id===route.id)) {
             pendingTicketClose = {guild:route.guild,id:route.id,at:Date.now()};
             return;
