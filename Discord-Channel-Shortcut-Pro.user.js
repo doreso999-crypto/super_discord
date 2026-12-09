@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.5.0
+// @version      1.5.1
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -15,7 +15,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.5.0';
+    const VERSION = '1.5.1';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -320,7 +320,7 @@
             more.addEventListener('contextmenu',event=>{event.preventDefault();event.stopPropagation();openShortcutMenu(entry,'history',more);});
             actions.appendChild(more);item.append(wrap,actions);
             item.addEventListener('click',()=>navigate(entry,'history'));
-            item.addEventListener('contextmenu',event=>{event.preventDefault();event.stopPropagation();openShortcutMenu(entry,'history',event.clientX,event.clientY);});
+            item.addEventListener('contextmenu',event=>{event.preventDefault();event.stopPropagation();openShortcutMenu(entry,'history',more);});
             list.appendChild(item);
         });
     }
@@ -356,12 +356,12 @@
             if(staleTickety){const warning=document.createElement('div');warning.className='dcsp-stale-warning';warning.textContent='Not visited for 6+ days — this ticket may close soon.';meta.appendChild(warning);}
             wrap.append(name,meta);
             const actions=document.createElement('div');actions.className='dcsp-actions';
-            const more=document.createElement('button');more.type='button';more.className='dcsp-action';more.textContent='⋯';more.title='More options';more.setAttribute('aria-label','More options');
+            const more=document.createElement('button');more.type='button';more.className='dcsp-action dcsp-more';more.textContent='⋯';more.title='More options';more.setAttribute('aria-label','More options');
             more.addEventListener('click',event=>{event.stopPropagation();openShortcutMenu(entry,tab,more);});
             more.addEventListener('contextmenu',event=>{event.preventDefault();event.stopPropagation();openShortcutMenu(entry,tab,more);});
             actions.appendChild(more);item.append(grip,wrap,actions);
             item.addEventListener('click',()=>navigate(entry,tab));
-            item.addEventListener('contextmenu',event=>{event.preventDefault();event.stopPropagation();openShortcutMenu(entry,tab,event.clientX,event.clientY);});
+            item.addEventListener('contextmenu',event=>{event.preventDefault();event.stopPropagation();openShortcutMenu(entry,tab,more);});
             if(mode==='manual'){
                 item.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',entry.id);e.dataTransfer.effectAllowed='move';item.classList.add('dragging');});
                 item.addEventListener('dragend',()=>{item.classList.remove('dragging');list.querySelectorAll('.drag-over').forEach(x=>x.classList.remove('drag-over'));});
