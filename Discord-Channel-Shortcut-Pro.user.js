@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.5.8
+// @version      1.5.9
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -15,7 +15,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.5.8';
+    const VERSION = '1.5.9';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -184,12 +184,12 @@
     const refs = {};
     for (const tab of ['channels','tickety','history']) {
         refs[tab] = {
-            search: root.querySelector('#dcsp-search-' + tab),
-            sort: root.querySelector('#dcsp-sort-' + tab),
-            list: root.querySelector('#dcsp-list-' + tab),
-            add: root.querySelector('#dcsp-add-' + tab),
-            button: root.querySelector('#dcsp-tab-' + tab),
-            section: root.querySelector('#dcsp-' + tab + '-panel')
+            search: panel.querySelector('#dcsp-search-' + tab),
+            sort: panel.querySelector('#dcsp-sort-' + tab),
+            list: panel.querySelector('#dcsp-list-' + tab),
+            add: panel.querySelector('#dcsp-add-' + tab),
+            button: panel.querySelector('#dcsp-tab-' + tab),
+            section: panel.querySelector('#dcsp-' + tab + '-panel')
         };
     }
     function activateTab(tab) {
@@ -205,9 +205,9 @@
     refs.tickety.button.addEventListener('click', () => activateTab('tickety'));
     refs.history.button.addEventListener('click', () => activateTab('history'));
 
-    const exportButton = root.querySelector('#dcsp-export');
-    const importButton = root.querySelector('#dcsp-import');
-    const importFile = root.querySelector('#dcsp-import-file');
+    const exportButton = panel.querySelector('#dcsp-export');
+    const importButton = panel.querySelector('#dcsp-import');
+    const importFile = panel.querySelector('#dcsp-import-file');
     exportButton.addEventListener('click', () => {
         const payload = { app:'Super Discord', schemaVersion:1, exportedAt:new Date().toISOString(), data };
         const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json'});
@@ -301,9 +301,19 @@
                 data[tab]=data[tab].filter(x=>!(x.guild===entry.guild&&x.id===entry.id));
                 data[destination].push(entry);save();renderAll();
             });
-            addOption('Remove shortcut',()=>{
-                if(!confirm('Delete the shortcut “'+entry.name+'” from '+(tab==='tickety'?'Tickety':'Channels')+'?'))return;
-                data[tab]=data[tab].filter(x=>!(x.guild===entry.guild&&x.id===entry.id));save();render(tab);
+            addOption('Delete shortcut',()=>{
+                const destinationName = tab === 'tickety' ? 'History' : 'this list';
+                if(!confirm('Delete “'+entry.name+'” from '+(tab==='tickety'?'Tickety':'Channels')+'?'+(tab==='tickety'?' It will be saved in History.':'')))return;
+                data[tab]=data[tab].filter(x=>!(x.guild===entry.guild&&x.id===entry.id));
+                if(tab==='tickety'){
+                    const archived={...entry,closedAt:Date.now(),sourceTab:'tickety',archiveId:String(entry.guild)+':'+String(entry.id)+':'+String(Date.now()),closeReason:'Manually deleted from Tickety'};
+                    data.history.unshift(archived);
+                    save();renderAll();
+                    status.textContent='Shortcut moved to History · v'+VERSION;
+                    setTimeout(()=>status.textContent='super_discord is running · v'+VERSION,2500);
+                }else{
+                    save();render(tab);
+                }
             },'dcsp-remove');
         }
         document.body.appendChild(menu);
