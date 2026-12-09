@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.4.6
+// @version      1.4.7
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -15,7 +15,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.4.6';
+    const VERSION = '1.4.7';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -252,16 +252,17 @@
         list.replaceChildren();
         if(!entries.length){const empty=document.createElement('div');empty.className='dcsp-empty';empty.textContent=data.history.length?'No matching history entries.':'No closed shortcuts yet. Closed Tickety items will appear here.';list.appendChild(empty);return;}
         entries.forEach(entry=>{
-            const item=document.createElement('div');item.className='dcsp-item';
+            const item=document.createElement('div');item.className='dcsp-item';item.title='Click to visit this closed channel';
             const wrap=document.createElement('div');wrap.className='dcsp-name-wrap';
             const name=document.createElement('div');name.className='dcsp-name';name.textContent=entry.name;name.title=entry.name;
             const meta=document.createElement('div');meta.className='dcsp-meta';
             meta.textContent='Closed: '+dateLabel(entry.closedAt)+' ('+relativeAge(entry.closedAt)+') · From: '+(entry.sourceTab==='tickety'?'Tickety':'Channels');
             wrap.append(name,meta);
             const actions=document.createElement('div');actions.className='dcsp-actions';
+            const visit=document.createElement('button');visit.className='dcsp-action';visit.textContent='Visit';visit.title='Open this channel in Discord';visit.addEventListener('click',e=>{e.stopPropagation();navigate(entry,'history');});
             const del=document.createElement('button');del.className='dcsp-action dcsp-remove';del.textContent='Delete permanently';del.title='Permanently delete this history record';
             del.addEventListener('click',e=>{e.stopPropagation();if(!confirm('Permanently delete “'+entry.name+'” from History? This cannot be undone.'))return;data.history=data.history.filter(x=>x.archiveId!==entry.archiveId);save();renderHistory();});
-            actions.appendChild(del);item.append(wrap,actions);list.appendChild(item);
+            actions.append(visit,del);item.append(wrap,actions);item.addEventListener('click',()=>navigate(entry,'history'));list.appendChild(item);
         });
     }
     function render(tab) {
