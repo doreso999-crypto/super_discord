@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.7.2
+// @version      1.7.3
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.7.2';
+    const VERSION = '1.7.3';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -265,9 +265,13 @@
         .dcsp-item:hover{background:#30343e;border-color:rgba(255,255,255,.075);transform:translateY(-1px)}
         .dcsp-item.dcsp-current{border-color:rgba(120,133,245,.48);background:var(--dcsp-accent-soft);box-shadow:inset 2px 0 0 var(--dcsp-accent)}
         .dcsp-item.dcsp-current:hover{background:rgba(120,133,245,.19)}
-        .dcsp-item.dcsp-colored{background:color-mix(in srgb,var(--dcsp-card-color) 19%,#2b2b2b);border-color:color-mix(in srgb,var(--dcsp-card-color) 58%,#373737)}
-        .dcsp-item.dcsp-colored:hover{background:color-mix(in srgb,var(--dcsp-card-color) 26%,#323232)}
-        .dcsp-item.dcsp-colored.dcsp-current{box-shadow:inset 2px 0 0 var(--dcsp-card-color);border-color:var(--dcsp-card-color)}
+        .dcsp-item.dcsp-colored{background:color-mix(in srgb,var(--dcsp-card-color) 68%,#202127);border:1px solid color-mix(in srgb,var(--dcsp-card-color) 82%,#ffffff);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dcsp-card-color) 18%,transparent)}
+        .dcsp-item.dcsp-colored .dcsp-name{color:#fff}
+        .dcsp-item.dcsp-colored .dcsp-meta{color:rgba(255,255,255,.82)}
+        .dcsp-item.dcsp-colored .dcsp-grip{color:rgba(255,255,255,.78)}
+        .dcsp-item.dcsp-colored .dcsp-action{background:rgba(0,0,0,.18);border-color:rgba(255,255,255,.24);color:#fff}
+        .dcsp-item.dcsp-colored:hover{background:color-mix(in srgb,var(--dcsp-card-color) 78%,#202127)}
+        .dcsp-item.dcsp-colored.dcsp-current{box-shadow:inset 0 0 0 2px rgba(255,255,255,.38);border-color:rgba(255,255,255,.72)}
         .dcsp-upload-badge{display:inline-flex;align-items:center;gap:4px;margin-left:7px;padding:2px 6px;border:1px solid rgba(90,174,222,.38);border-radius:5px;background:rgba(52,139,190,.16);color:#8ed3f4;font-size:9px;font-weight:750;letter-spacing:.035em;vertical-align:1px}
         .dcsp-upload-meta{margin-top:4px;color:#8ed3f4;font-size:10px}
         .dcsp-context-menu .dcsp-color-option{display:flex;align-items:center;gap:9px}
@@ -575,15 +579,20 @@
             else prompt('Copy this link:',url);
         });
         if(tab==='channels'){
-            const palette=[['Default',null],['Slate','#718096'],['Blue','#3979d6'],['Teal','#269b91'],['Green','#4b9b62'],['Amber','#c18a32'],['Rose','#c65d75'],['Purple','#8966c7']];
-            const heading=document.createElement('div');heading.textContent='Card color';heading.style.cssText='padding:7px 11px 5px;color:#969cab;font:10px Arial,sans-serif;text-transform:uppercase;letter-spacing:.08em';menu.appendChild(heading);
-            for(const [label,color] of palette){
-                const button=document.createElement('button');button.type='button';button.className='dcsp-color-option';
-                const swatch=document.createElement('span');swatch.className='dcsp-color-swatch';swatch.style.background=color||'#2b2b2b';
-                const text=document.createElement('span');text.textContent=label+(entry.cardColor===color?'  ✓':'');button.append(swatch,text);
-                button.addEventListener('click',event=>{event.stopPropagation();if(color)entry.cardColor=color;else delete entry.cardColor;save();menu.remove();render('channels');});
-                menu.appendChild(button);
-            }
+            addOption('Change color',()=>{
+                const palette=[['Default',null],['Slate','#718096'],['Blue','#3979d6'],['Teal','#269b91'],['Green','#4b9b62'],['Amber','#c18a32'],['Rose','#c65d75'],['Purple','#8966c7']];
+                menu.replaceChildren();
+                const back=document.createElement('button');back.type='button';back.textContent='← Back';back.addEventListener('click',event=>{event.stopPropagation();menu.remove();openShortcutMenu(entry,tab,anchor);});menu.appendChild(back);
+                const heading=document.createElement('div');heading.textContent='Choose card color';heading.style.cssText='padding:7px 11px 5px;color:#969cab;font:10px Arial,sans-serif;text-transform:uppercase;letter-spacing:.08em';menu.appendChild(heading);
+                for(const [label,color] of palette){
+                    const option=document.createElement('button');option.type='button';option.className='dcsp-color-option';
+                    const swatch=document.createElement('span');swatch.className='dcsp-color-swatch';swatch.style.background=color||'#2b2b2b';
+                    const labelNode=document.createElement('span');labelNode.textContent=label+(entry.cardColor===color?'  ✓':'');option.append(swatch,labelNode);
+                    option.addEventListener('click',event=>{event.stopPropagation();if(color)entry.cardColor=color;else delete entry.cardColor;save();menu.remove();render('channels');});
+                    menu.appendChild(option);
+                }
+                const rect=anchor.getBoundingClientRect();const mr=menu.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(rect.right+10,window.innerWidth-mr.width-8))+'px';menu.style.top=Math.max(8,Math.min(rect.top,window.innerHeight-mr.height-8))+'px';
+            });
         }
         if(tab==='history'){
             addOption('Delete permanently',()=>{
