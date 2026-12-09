@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.6.8
+// @version      1.6.9
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.6.8';
+    const VERSION = '1.6.9';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -129,6 +129,7 @@
         }
     }
     const save = () => {
+        updateNotificationIndicators();
         try {
             localStorage.setItem(KEY, JSON.stringify(data));
         } catch (error) {
@@ -221,6 +222,9 @@
         #dcsp-toggle{position:relative;z-index:1000001;width:46px;height:46px;margin:2px;border:2px solid #f2cf45;border-radius:14px;background:#2463eb;color:#fff;font-size:21px;font-weight:600;cursor:grab;box-shadow:0 4px 16px rgba(20,83,210,.38),0 0 0 1px rgba(242,207,69,.18);touch-action:none;transition:background .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease}
         #dcsp-toggle:hover{background:#3475ff;border-color:#ffe36a;transform:translateY(-1px);box-shadow:0 7px 20px rgba(20,83,210,.48),0 0 0 2px rgba(242,207,69,.12)}
         #dcsp-toggle:active{transform:scale(.96)}
+        .dcsp-notification-dot{position:absolute;top:-4px;right:-4px;width:11px;height:11px;border:2px solid #242424;border-radius:50%;background:#ff3b45;box-shadow:0 0 7px rgba(255,59,69,.7);display:none;pointer-events:none}
+        .dcsp-notification-dot.visible{display:block}
+        .dcsp-tab .dcsp-notification-dot{top:5px;right:7px;width:8px;height:8px;border-color:#242424;}
         #dcsp-panel{position:fixed;display:flex;flex-direction:column;width:min(840px,calc(100vw - 20px));height:min(80vh,calc(100vh - 20px));max-height:calc(100vh - 20px);overflow:hidden;background:var(--dcsp-bg);color:var(--dcsp-text);border:1px solid rgba(255,255,255,.09);border-radius:14px;box-shadow:0 22px 70px rgba(0,0,0,.48);z-index:1000000;box-sizing:border-box;visibility:hidden;opacity:0;pointer-events:none;transform:translateY(9px) scale(.99);transform-origin:top right;transition:opacity .2s ease,transform .24s cubic-bezier(.2,.75,.25,1),visibility .24s}
         #dcsp-panel.open{visibility:visible;opacity:1;pointer-events:auto;transform:translateY(0) scale(1)}
         .dcsp-header{display:flex;align-items:center;justify-content:space-between;flex-shrink:0;padding:17px 20px;background:#23252c;border-bottom:1px solid rgba(255,255,255,.055);font-size:14px;font-weight:650;letter-spacing:.055em}
@@ -309,7 +313,7 @@
         <div class="dcsp-db-inline-wrap"><span id="dcsp-db-inline" data-state="checking">CHECKING…</span><button type="button" id="dcsp-db-reconnect">Connect / Reconnect</button></div>
         <div class="dcsp-tabs" role="tablist">
           <button class="dcsp-tab active" id="dcsp-tab-channels" role="tab" aria-selected="true">Channels</button>
-          <button class="dcsp-tab" id="dcsp-tab-tickety" role="tab" aria-selected="false">Tickety</button>
+          <button class="dcsp-tab" id="dcsp-tab-tickety" role="tab" aria-selected="false">Tickety<span class="dcsp-notification-dot" id="dcsp-tickety-notification" aria-label="Unread activity or mention"></span></button>
           <button class="dcsp-tab" id="dcsp-tab-history" role="tab" aria-selected="false">History</button>
         </div>
         <section class="dcsp-tab-panel active" id="dcsp-channels-panel" role="tabpanel">
@@ -327,7 +331,7 @@
           <div class="dcsp-list" id="dcsp-list-history"></div>
         </section>
       </div>
-      <button id="dcsp-toggle" title="Channel Shortcuts">#</button>`;
+      <button id="dcsp-toggle" title="Channel Shortcuts">#<span class="dcsp-notification-dot" id="dcsp-floating-notification" aria-label="Unread activity or mention"></span></button>`;
     document.body.appendChild(root);
     const status = document.createElement('div');
     status.id = 'dcsp-status'; status.textContent = 'super_discord is running · v' + VERSION;
@@ -348,6 +352,16 @@
     const toggle = root.querySelector('#dcsp-toggle');
     let activeTab = 'channels';
     const refs = {};
+    function updateNotificationIndicators() {
+        const hasNotifications = ['channels','tickety'].some(tab =>
+            data[tab].some(entry => !!(entry.mentioned || entry.unread || entry.activity))
+        );
+        const floatingDot = root.querySelector('#dcsp-floating-notification');
+        const ticketyDot = root.querySelector('#dcsp-tickety-notification');
+        if (floatingDot) floatingDot.classList.toggle('visible', hasNotifications);
+        if (ticketyDot) ticketyDot.classList.toggle('visible', hasNotifications);
+    }
+    updateNotificationIndicators();
     for (const tab of ['channels','tickety','history']) {
         refs[tab] = {
             search: root.querySelector('#dcsp-search-' + tab),
@@ -666,7 +680,7 @@
             list.appendChild(item);
         });
     }
-    function renderAll(){render('channels');render('tickety');renderHistory();lastPanelRouteKey = routeKeyNow();}
+    function renderAll(){render('channels');render('tickety');renderHistory();updateNotificationIndicators();lastPanelRouteKey = routeKeyNow();}
     const routeKeyNow = () => { const route=currentRoute(); return route ? route.guild+':'+route.id : ''; };
     let lastPanelRouteKey = routeKeyNow();
     // Discord navigation can change routes without a page reload or popstate event.
