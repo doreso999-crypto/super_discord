@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.3.7
+// @version      1.3.8
 // @description  Discord channel shortcuts with running status indicator
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
