@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.5.9
+// @version      1.5.10
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -15,7 +15,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.5.9';
+    const VERSION = '1.5.10';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -249,8 +249,8 @@
         panel.style.left = Math.max(margin, Math.min(rect.right - width, window.innerWidth - width - margin)) + 'px';
         panel.style.top = top + 'px'; panel.style.bottom = 'auto';
     }
-    function expand() { panel.classList.add('open'); toggle.textContent = '×'; renderAll(); requestAnimationFrame(positionPanel); }
-    function collapse() { panel.classList.remove('open'); toggle.textContent = '#'; }
+    function expand() { root.style.zIndex='1000002'; panel.classList.add('open'); toggle.textContent = '×'; renderAll(); requestAnimationFrame(positionPanel); }
+    function collapse() { panel.classList.remove('open'); root.style.zIndex='999999'; toggle.textContent = '#'; }
     toggle.addEventListener('click', () => panel.classList.contains('open') ? collapse() : expand());
 
     function normalize(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,''); }
