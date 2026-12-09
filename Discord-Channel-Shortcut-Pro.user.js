@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.3.4
+// @version      1.3.5
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -14,7 +14,8 @@
 
 (function () {
     'use strict';
-    const VERSION = '1.3.4';
+    try {
+    const VERSION = '1.3.5';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -57,7 +58,8 @@
     };
     const dateLabel = ts => ts ? new Date(ts).toLocaleDateString() : 'Unknown';
 
-    GM_addStyle(`
+    const addStyle = typeof GM_addStyle === 'function' ? GM_addStyle : css => { const style = document.createElement('style'); style.textContent = css; (document.head || document.documentElement).appendChild(style); };
+    addStyle(`
         #dcsp-status{position:fixed;left:12px;top:10px;z-index:999998;padding:5px 8px;border:1px solid #3f4147;border-radius:5px;background:rgba(35,36,40,.9);color:#b5bac1;font:11px/1.3 Arial,sans-serif;pointer-events:none;user-select:none}
         #dcsp-status:before{content:'';display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:#23a559;vertical-align:1px}
         #dcsp-root{position:fixed;z-index:999999;width:50px;height:50px}
@@ -285,4 +287,16 @@
     window.addEventListener('resize',()=>{applyPosition();positionPanel();save();});
     window.addEventListener('scroll',positionPanel,true);
     console.log('[super_discord] v'+VERSION+' loaded successfully.');
+    } catch (error) {
+        console.error('[super_discord] startup failed:', error);
+        const showError = () => {
+            const box = document.createElement('div');
+            box.id = 'dcsp-fatal-error';
+            box.textContent = 'Super Discord failed to start: ' + (error && error.message ? error.message : String(error));
+            box.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:2147483647;max-width: min(600px,90vw);padding:12px 16px;background:#8b2028;color:#fff;border:2px solid #ff737d;border-radius:8px;font:13px/1.4 Arial,sans-serif;box-shadow:0 4px 18px #0008';
+            (document.body || document.documentElement).appendChild(box);
+        };
+        if (document.body || document.documentElement) showError();
+        else document.addEventListener('DOMContentLoaded', showError, {once:true});
+    }
 })();
