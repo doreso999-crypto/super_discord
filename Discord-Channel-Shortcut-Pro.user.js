@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.4.8
+// @version      1.4.9
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -15,7 +15,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.4.8';
+    const VERSION = '1.4.9';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -242,31 +242,50 @@
         const words=String(name).toLowerCase().split(/\s+/).map(normalize);
         return words.some(w=>w.includes(q)||editDistance(w,q)<=Math.max(1,Math.floor(q.length*.28)));
     }
-    function openHistoryMenu(entry, x, y) {
+    function openShortcutMenu(entry, tab, x, y) {
         document.querySelectorAll('.dcsp-context-menu').forEach(menu=>menu.remove());
-        const menu=document.createElement('div');
-        menu.className='dcsp-context-menu';
+        const menu=document.createElement('div');menu.className='dcsp-context-menu';
         menu.style.left=Math.max(8,Math.min(x,window.innerWidth-190))+'px';
-        menu.style.top=Math.max(8,Math.min(y,window.innerHeight-100))+'px';
+        menu.style.top=Math.max(8,Math.min(y,window.innerHeight-150))+'px';
         const addOption=(label,handler,extra='')=>{
-            const button=document.createElement('button');
-            button.type='button';button.textContent=label;if(extra)button.classList.add(extra);
+            const button=document.createElement('button');button.type='button';button.textContent=label;
+            if(extra)button.classList.add(extra);
             button.addEventListener('click',event=>{event.stopPropagation();menu.remove();handler();});
             menu.appendChild(button);
         };
         addOption('Copy link',()=>{
             const url=location.origin+'/channels/'+entry.guild+'/'+entry.id;
             const copied=()=>{status.textContent='Link copied · v'+VERSION;setTimeout(()=>status.textContent='super_discord is running · v'+VERSION,1500);};
-            if(navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(copied).catch(()=>prompt('Copy this link:',url));
+            if(navigator.clipboard?.writeText)navigator.clipboard.writeText(url).then(copied).catch(()=>prompt('Copy this link:',url));
             else prompt('Copy this link:',url);
         });
-        addOption('Delete permanently',()=>{
-            if(!confirm('Permanently delete “'+entry.name+'” from History? This cannot be undone.'))return;
-            data.history=data.history.filter(x=>x.archiveId!==entry.archiveId);save();renderHistory();
-        },'dcsp-remove');
+        if(tab==='history'){
+            addOption('Delete permanently',()=>{
+                if(!confirm('Permanently delete “'+entry.name+'” from History? This cannot be undone.'))return;
+                data.history=data.history.filter(x=>x.archiveId!==entry.archiveId);save();renderHistory();
+            },'dcsp-remove');
+        }else{
+            addOption('Rename',()=>{
+                const value=prompt('Enter a new shortcut name:',entry.name);if(value===null)return;
+                const clean=value.trim();if(!clean){alert('Name cannot be empty.');return;}
+                entry.name=clean;save();render(tab);
+            });
+            const destination=tab==='channels'?'tickety':'channels';
+            const destinationLabel=destination==='tickety'?'Tickety':'Channels';
+            addOption('Move to '+destinationLabel,()=>{
+                if(data[destination].some(x=>x.guild===entry.guild&&x.id===entry.id)){alert('This channel is already saved in '+destinationLabel+'.');return;}
+                data[tab]=data[tab].filter(x=>!(x.guild===entry.guild&&x.id===entry.id));
+                data[destination].push(entry);save();renderAll();
+            });
+            addOption('Remove shortcut',()=>{
+                if(!confirm('Delete the shortcut “'+entry.name+'” from '+(tab==='tickety'?'Tickety':'Channels')+'?'))return;
+                data[tab]=data[tab].filter(x=>!(x.guild===entry.guild&&x.id===entry.id));save();render(tab);
+            },'dcsp-remove');
+        }
         document.body.appendChild(menu);
-        const dismiss=event=>{if(!menu.contains(event.target)){menu.remove();document.removeEventListener('pointerdown',dismiss,true);document.removeEventListener('keydown',escape,true);}};
-        const escape=event=>{if(event.key==='Escape'){menu.remove();document.removeEventListener('pointerdown',dismiss,true);document.removeEventListener('keydown',escape,true);}};
+        const cleanup=()=>{document.removeEventListener('pointerdown',dismiss,true);document.removeEventListener('keydown',escape,true);};
+        const dismiss=event=>{if(!menu.contains(event.target)){menu.remove();cleanup();}};
+        const escape=event=>{if(event.key==='Escape'){menu.remove();cleanup();}};
         setTimeout(()=>document.addEventListener('pointerdown',dismiss,true),0);
         document.addEventListener('keydown',escape,true);
     }
@@ -288,11 +307,11 @@
             wrap.append(name,meta);
             const actions=document.createElement('div');actions.className='dcsp-actions';
             const more=document.createElement('button');more.type='button';more.className='dcsp-action';more.textContent='⋯';more.title='More options';more.setAttribute('aria-label','More options');
-            more.addEventListener('click',event=>{event.stopPropagation();const rect=more.getBoundingClientRect();openHistoryMenu(entry,rect.right,rect.bottom+4);});
-            more.addEventListener('contextmenu',event=>{event.preventDefault();event.stopPropagation();openHistoryMenu(entry,event.clientX,event.clientY);});
+            more.addEventListener('click',event=>{event.stopPropagation();const rect=more.getBoundingClientRect();openShortcutMenu(entry,'history',rect.right,rect.bottom+4);});
+            more.addEventListener('contextmenu',event=>{event.preventDefault();event.stopPropagation();openShortcutMenu(entry,'history',event.clientX,event.clientY);});
             actions.appendChild(more);item.append(wrap,actions);
             item.addEventListener('click',()=>navigate(entry,'history'));
-            item.addEventListener('contextmenu',event=>{event.preventDefault();event.stopPropagation();openHistoryMenu(entry,event.clientX,event.clientY);});
+            item.addEventListener('contextmenu',event=>{event.preventDefault();event.stopPropagation();openShortcutMenu(entry,'history',event.clientX,event.clientY);});
             list.appendChild(item);
         });
     }
@@ -328,45 +347,12 @@
             if(staleTickety){const warning=document.createElement('div');warning.className='dcsp-stale-warning';warning.textContent='Not visited for 6+ days — this ticket may close soon.';meta.appendChild(warning);}
             wrap.append(name,meta);
             const actions=document.createElement('div');actions.className='dcsp-actions';
-            const action=(label,title,handler,extra='')=>{const b=document.createElement('button');b.className='dcsp-action '+extra;b.textContent=label;b.title=title;b.addEventListener('click',e=>{e.stopPropagation();handler();});actions.appendChild(b);};
-            action('Copy link','Copy channel or thread link',()=>{const url=location.origin+'/channels/'+entry.guild+'/'+entry.id;navigator.clipboard?.writeText(url).then(()=>{status.textContent='Link copied · v'+VERSION;setTimeout(()=>status.textContent='super_discord is running · v'+VERSION,1500);}).catch(()=>prompt('Copy this link:',url));});
-            action('Rename','Rename shortcut',()=>{const value=prompt('Enter a new shortcut name:',entry.name);if(value===null)return;const clean=value.trim();if(!clean){alert('Name cannot be empty.');return;}entry.name=clean;save();render(tab);});
-            action('×','Remove shortcut',()=>{const confirmed=confirm('Delete the shortcut “'+entry.name+'” from '+(tab==='tickety'?'Tickety':'Channels')+'?');if(!confirmed)return;data[tab]=data[tab].filter(x=>x.id!==entry.id);save();render(tab);},'dcsp-remove');
-            item.append(grip,wrap,actions);
+            const more=document.createElement('button');more.type='button';more.className='dcsp-action';more.textContent='⋯';more.title='More options';more.setAttribute('aria-label','More options');
+            more.addEventListener('click',event=>{event.stopPropagation();const rect=more.getBoundingClientRect();openShortcutMenu(entry,tab,rect.right,rect.bottom+4);});
+            more.addEventListener('contextmenu',event=>{event.preventDefault();event.stopPropagation();openShortcutMenu(entry,tab,event.clientX,event.clientY);});
+            actions.appendChild(more);item.append(grip,wrap,actions);
             item.addEventListener('click',()=>navigate(entry,tab));
-            item.addEventListener('contextmenu',e=>{
-                e.preventDefault();
-                e.stopPropagation();
-                document.querySelector('.dcsp-context-menu')?.remove();
-                const destination = tab === 'channels' ? 'tickety' : 'channels';
-                const destinationLabel = destination === 'tickety' ? 'Tickety' : 'Channels';
-                const menu = document.createElement('div');
-                menu.className = 'dcsp-context-menu';
-                menu.style.left = Math.max(8,Math.min(e.clientX,window.innerWidth-190))+'px';
-                menu.style.top = Math.max(8,Math.min(e.clientY,window.innerHeight-54))+'px';
-                const move = document.createElement('button');
-                move.type = 'button';
-                move.textContent = 'Move to ' + destinationLabel;
-                move.addEventListener('click',ev=>{
-                    ev.stopPropagation();
-                    const duplicate = data[destination].some(x=>x.guild===entry.guild && x.id===entry.id);
-                    if (duplicate) {
-                        alert('This channel is already saved in ' + destinationLabel + '.');
-                    } else {
-                        data[tab] = data[tab].filter(x=>!(x.guild===entry.guild && x.id===entry.id));
-                        data[destination].push(entry);
-                        save();
-                        renderAll();
-                    }
-                    menu.remove();
-                });
-                menu.appendChild(move);
-                document.body.appendChild(menu);
-                const dismiss = ev=>{if(!menu.contains(ev.target)){menu.remove();document.removeEventListener('pointerdown',dismiss,true);}};
-                const escape = ev=>{if(ev.key==='Escape'){menu.remove();document.removeEventListener('pointerdown',dismiss,true);document.removeEventListener('keydown',escape,true);}};
-                setTimeout(()=>document.addEventListener('pointerdown',dismiss,true),0);
-                document.addEventListener('keydown',escape,true);
-            });
+            item.addEventListener('contextmenu',event=>{event.preventDefault();event.stopPropagation();openShortcutMenu(entry,tab,event.clientX,event.clientY);});
             if(mode==='manual'){
                 item.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',entry.id);e.dataTransfer.effectAllowed='move';item.classList.add('dragging');});
                 item.addEventListener('dragend',()=>{item.classList.remove('dragging');list.querySelectorAll('.drag-over').forEach(x=>x.classList.remove('drag-over'));});
