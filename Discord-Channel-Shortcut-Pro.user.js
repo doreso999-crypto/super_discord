@@ -15,7 +15,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.4.3';
+    const VERSION = '1.4.4';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -283,6 +283,12 @@
         });
     }
     function renderAll(){render('channels');render('tickety');}
+
+    // Refresh Tickety inactivity warnings while the panel is open.
+    // The 15-second check makes the 6-day warning appear without a Discord refresh.
+    setInterval(() => {
+        if (panel.classList.contains('open') && activeTab === 'tickety') render('tickety');
+    }, 15000);
 
     // Track message-list changes in the currently open channel. This detects messages sent by
     // the user as well as incoming messages, and applies to saved entries in BOTH tabs.
