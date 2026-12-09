@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.2.0
-// @description  Discord channel shortcuts and Tickety tab with running status indicator
+// @version      1.3.0
+// @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
 // @match        https://canary.discord.com/*
@@ -14,707 +14,240 @@
 
 (function () {
     'use strict';
-
-    if (document.getElementById('dcsp-root')) return;
-
-    const VERSION = '1.2.0';
+    const VERSION = '1.3.0';
     const KEY = 'dcsp_v1_data';
+    // Remove an older instance before initializing the updated interface.
+    document.getElementById('dcsp-root')?.remove();
+    document.getElementById('dcsp-status')?.remove();
 
     let data;
-    try {
-        data = JSON.parse(localStorage.getItem(KEY) || '{}');
-    } catch {
-        data = {};
-    }
-
+    try { data = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { data = {}; }
     data.channels = Array.isArray(data.channels) ? data.channels : [];
-    data.position = data.position || {
-        left: window.innerWidth - 74,
-        top: window.innerHeight - 74
-    };
+    data.tickety = Array.isArray(data.tickety) ? data.tickety : [];
+    data.position = data.position || { left: window.innerWidth - 74, top: window.innerHeight - 74 };
 
-    const save = () =>
-        localStorage.setItem(KEY, JSON.stringify(data));
-
+    const save = () => localStorage.setItem(KEY, JSON.stringify(data));
     const currentRoute = () => {
-        const match = location.pathname.match(/^\/channels\/(\d+)\/(\d+)/);
-        return match ? { guild: match[1], id: match[2] } : null;
+        const m = location.pathname.match(/^\/channels\/(\d+)\/(\d+)/);
+        return m ? { guild: m[1], id: m[2] } : null;
     };
-
+    const discordCreatedAt = id => {
+        try { return Number((BigInt(id) >> 22n) + 1420070400000n); } catch { return null; }
+    };
     function channelName() {
-        const selectors = [
-            '[data-channel-name]',
-            'main h1',
-            'header h1',
-            'section[aria-label] h1'
-        ];
-
-        for (const selector of selectors) {
-            const el = document.querySelector(selector);
-            const name = el?.getAttribute('data-channel-name')
-                || el?.textContent?.trim();
-
-            if (name && name.length < 100) {
-                return name.replace(/^#\s*/, '');
-            }
+        for (const s of ['[data-channel-name]', 'main h1', 'header h1', 'section[aria-label] h1']) {
+            const el = document.querySelector(s);
+            const n = el?.getAttribute('data-channel-name') || el?.textContent?.trim();
+            if (n && n.length < 100) return n.replace(/^#\s*/, '');
         }
-
         return 'Channel ' + (currentRoute()?.id || '');
     }
+    const escapeHTML = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const relativeAge = timestamp => {
+        if (!timestamp) return 'Unknown';
+        const ms = Math.max(0, Date.now() - timestamp);
+        const days = Math.floor(ms / 86400000);
+        if (days >= 365) return Math.floor(days / 365) + 'y ' + Math.floor((days % 365) / 30) + 'mo ago';
+        if (days >= 30) return Math.floor(days / 30) + 'mo ' + (days % 30) + 'd ago';
+        if (days > 0) return days + 'd ago';
+        const hours = Math.floor(ms / 3600000);
+        if (hours > 0) return hours + 'h ago';
+        const mins = Math.floor(ms / 60000);
+        return mins > 0 ? mins + 'm ago' : 'just now';
+    };
+    const dateLabel = ts => ts ? new Date(ts).toLocaleDateString() : 'Unknown';
 
     GM_addStyle(`
-        #dcsp-status {
-            position: fixed;
-            left: 12px;
-            top: 10px;
-            z-index: 999998;
-            padding: 5px 8px;
-            border: 1px solid #3f4147;
-            border-radius: 5px;
-            background: rgba(35, 36, 40, .88);
-            color: #b5bac1;
-            font: 11px/1.3 Arial, sans-serif;
-            pointer-events: none;
-            user-select: none;
-        }
-
-        #dcsp-status::before {
-            content: '';
-            display: inline-block;
-            width: 6px;
-            height: 6px;
-            margin-right: 6px;
-            border-radius: 50%;
-            background: #23a559;
-            vertical-align: 1px;
-        }
-
-        #dcsp-root {
-            position: fixed;
-            z-index: 999999;
-            width: 50px;
-            height: 50px;
-        }
-
-        #dcsp-toggle {
-            width: 50px;
-            height: 50px;
-            border: 0;
-            border-radius: 50%;
-            background: #5865f2;
-            color: white;
-            font-size: 23px;
-            font-weight: bold;
-            cursor: pointer;
-            box-shadow: 0 4px 15px #0006;
-            transition: transform .15s, background .15s;
-            touch-action: none;
-        }
-
-        #dcsp-toggle:hover {
-            background: #4752c4;
-            transform: scale(1.07);
-        }
-
-        #dcsp-panel {
-            position: fixed;
-            display: none;
-            flex-direction: column;
-            width: min(280px, calc(100vw - 20px));
-            max-height: calc(100vh - 20px);
-            overflow: hidden;
-            background: #2b2d31;
-            color: #f2f3f5;
-            border: 1px solid #3f4147;
-            border-radius: 12px;
-            box-shadow: 0 8px 30px #0008;
-            z-index: 1000000;
-            box-sizing: border-box;
-        }
-
-        #dcsp-panel.open {
-            display: flex;
-            animation: dcsp-in .14s ease-out;
-        }
-
-        @keyframes dcsp-in {
-            from {
-                opacity: 0;
-                transform: translateY(5px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        .dcsp-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-shrink: 0;
-            padding: 13px;
-            background: #232428;
-            font-size: 14px;
-            font-weight: bold;
-        }
-
-        .dcsp-header button {
-            border: 0;
-            background: transparent;
-            color: #b5bac1;
-            cursor: pointer;
-            font-size: 20px;
-        }
-
-        .dcsp-header button:hover {
-            color: white;
-        }
-
-        .dcsp-tabs {
-            display: flex;
-            flex-shrink: 0;
-            gap: 6px;
-            padding: 9px 10px 0;
-            background: #2b2d31;
-        }
-
-        .dcsp-tab {
-            flex: 1;
-            padding: 8px 10px;
-            border: 0;
-            border-bottom: 2px solid transparent;
-            border-radius: 5px 5px 0 0;
-            background: transparent;
-            color: #b5bac1;
-            cursor: pointer;
-            font-size: 12px;
-            font-weight: 600;
-        }
-
-        .dcsp-tab.active {
-            border-bottom-color: #5865f2;
-            background: #383a40;
-            color: #ffffff;
-        }
-
-        .dcsp-tab-panel {
-            display: none;
-            flex-direction: column;
-            min-height: 0;
-            flex: 1;
-        }
-
-        .dcsp-tab-panel.active {
-            display: flex;
-        }
-
-        #dcsp-tickety-content {
-            min-height: 140px;
-            padding: 18px 12px;
-            color: #b5bac1;
-            font-size: 12px;
-            text-align: center;
-        }
-
-        #dcsp-search {
-            box-sizing: border-box;
-            width: calc(100% - 20px);
-            flex-shrink: 0;
-            margin: 10px;
-            padding: 10px;
-            border: 1px solid #41434a;
-            border-radius: 6px;
-            outline: none;
-            background: #1e1f22;
-            color: white;
-            font-size: 13px;
-        }
-
-        #dcsp-search:focus {
-            border-color: #5865f2;
-        }
-
-        #dcsp-list {
-            overflow-y: auto;
-            min-height: 0;
-            flex: 1;
-            padding: 0 8px 8px;
-            overscroll-behavior: contain;
-        }
-
-        .dcsp-item {
-            display: flex;
-            align-items: center;
-            gap: 7px;
-            padding: 9px;
-            margin-bottom: 3px;
-            border-radius: 6px;
-            cursor: pointer;
-            font-size: 13px;
-            min-width: 0;
-        }
-
-        .dcsp-item:hover {
-            background: #404249;
-        }
-
-        .dcsp-hash {
-            color: #949ba4;
-            font-size: 17px;
-            flex-shrink: 0;
-        }
-
-        .dcsp-name {
-            flex: 1;
-            min-width: 0;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-
-        .dcsp-action {
-            flex-shrink: 0;
-            opacity: 0;
-            border: 0;
-            background: transparent;
-            cursor: pointer;
-            font-size: 14px;
-            padding: 3px;
-        }
-
-        .dcsp-item:hover .dcsp-action {
-            opacity: 1;
-        }
-
-        .dcsp-rename {
-            color: #b5bac1;
-        }
-
-        .dcsp-rename:hover {
-            color: #ffffff;
-        }
-
-        .dcsp-remove {
-            color: #ed4245;
-        }
-
-        .dcsp-remove:hover {
-            color: #ff7779;
-        }
-
-        #dcsp-add {
-            flex-shrink: 0;
-            margin: 8px 10px 10px;
-            padding: 10px;
-            border: 0;
-            border-radius: 6px;
-            background: #5865f2;
-            color: white;
-            cursor: pointer;
-            font-size: 13px;
-            font-weight: bold;
-        }
-
-        #dcsp-add:hover {
-            background: #4752c4;
-        }
-
-        .dcsp-empty {
-            padding: 18px 8px;
-            text-align: center;
-            color: #949ba4;
-            font-size: 12px;
-        }
-
-        @media (hover: none) {
-            .dcsp-action {
-                opacity: 1;
-            }
-        }
+        #dcsp-status{position:fixed;left:12px;top:10px;z-index:999998;padding:5px 8px;border:1px solid #3f4147;border-radius:5px;background:rgba(35,36,40,.9);color:#b5bac1;font:11px/1.3 Arial,sans-serif;pointer-events:none;user-select:none}
+        #dcsp-status:before{content:'';display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:#23a559;vertical-align:1px}
+        #dcsp-root{position:fixed;z-index:999999;width:50px;height:50px}
+        #dcsp-toggle{width:50px;height:50px;border:0;border-radius:50%;background:#5865f2;color:white;font-size:23px;font-weight:bold;cursor:grab;box-shadow:0 4px 15px #0006;touch-action:none}
+        #dcsp-toggle:hover{background:#4752c4}
+        #dcsp-panel{position:fixed;display:none;flex-direction:column;width:min(840px,calc(100vw - 20px));max-height:calc(100vh - 20px);overflow:hidden;background:#2b2d31;color:#f2f3f5;border:1px solid #3f4147;border-radius:12px;box-shadow:0 8px 30px #0008;z-index:1000000;box-sizing:border-box}
+        #dcsp-panel.open{display:flex;animation:dcsp-in .14s ease-out}
+        @keyframes dcsp-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+        .dcsp-header{display:flex;align-items:center;justify-content:space-between;flex-shrink:0;padding:16px 20px;background:#232428;font-size:17px;font-weight:bold}
+        .dcsp-header button{border:0;background:transparent;color:#b5bac1;cursor:pointer;font-size:24px}
+        .dcsp-tabs{display:flex;gap:8px;padding:12px 14px 0;background:#2b2d31}
+        .dcsp-tab{flex:1;padding:12px;border:0;border-bottom:3px solid transparent;border-radius:6px 6px 0 0;background:transparent;color:#b5bac1;cursor:pointer;font-size:15px;font-weight:600}
+        .dcsp-tab.active{border-bottom-color:#5865f2;background:#383a40;color:#fff}
+        .dcsp-tab-panel{display:none;flex-direction:column;min-height:0;flex:1}
+        .dcsp-tab-panel.active{display:flex}
+        .dcsp-toolbar{display:flex;gap:10px;align-items:center;padding:14px;flex-shrink:0}
+        .dcsp-search{box-sizing:border-box;min-width:0;flex:1;padding:12px;border:1px solid #41434a;border-radius:7px;outline:none;background:#1e1f22;color:white;font-size:14px}
+        .dcsp-search:focus,.dcsp-sort:focus{border-color:#5865f2}
+        .dcsp-sort{padding:11px;border:1px solid #41434a;border-radius:7px;background:#1e1f22;color:#f2f3f5;font-size:13px}
+        .dcsp-list{overflow-y:auto;min-height:0;flex:1;padding:0 14px 12px;overscroll-behavior:contain}
+        .dcsp-item{display:flex;align-items:center;gap:12px;padding:13px;margin-bottom:7px;border:1px solid #3f4147;border-radius:8px;background:#303238;cursor:pointer;min-width:0}
+        .dcsp-item:hover{background:#383a40}
+        .dcsp-item.dragging{opacity:.35}
+        .dcsp-item.drag-over{border-color:#5865f2;background:#393d58}
+        .dcsp-grip{color:#777f8a;font-size:19px;cursor:grab;user-select:none;flex-shrink:0}
+        .dcsp-name-wrap{flex:1;min-width:0}
+        .dcsp-name{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .dcsp-meta{display:flex;flex-wrap:wrap;gap:5px 16px;margin-top:6px;color:#aeb4bd;font-size:12px;line-height:1.4}
+        .dcsp-actions{display:flex;gap:5px;flex-shrink:0}
+        .dcsp-action{border:1px solid #4b4e56;border-radius:6px;padding:7px 9px;background:#25262a;color:#d6d9de;cursor:pointer;font-size:12px}
+        .dcsp-action:hover{background:#454852;color:#fff}
+        .dcsp-remove{color:#ed7779}
+        .dcsp-add{flex-shrink:0;margin:8px 14px 14px;padding:13px;border:0;border-radius:7px;background:#5865f2;color:white;cursor:pointer;font-size:14px;font-weight:bold}
+        .dcsp-add:hover{background:#4752c4}
+        .dcsp-empty{padding:30px 12px;text-align:center;color:#949ba4;font-size:14px}
+        @media(max-width:600px){.dcsp-toolbar{flex-wrap:wrap}.dcsp-sort{width:100%}.dcsp-item{align-items:flex-start;flex-wrap:wrap}.dcsp-actions{margin-left:28px}}
     `);
 
     const root = document.createElement('div');
     root.id = 'dcsp-root';
-
     root.innerHTML = `
-        <div id="dcsp-panel">
-            <div class="dcsp-header">
-                <span>CHANNEL SHORTCUTS</span>
-                <button id="dcsp-close" title="Minimize">−</button>
-            </div>
-            <div class="dcsp-tabs" role="tablist" aria-label="Shortcut sections">
-                <button class="dcsp-tab active" id="dcsp-tab-channels" role="tab" aria-selected="true">Channels</button>
-                <button class="dcsp-tab" id="dcsp-tab-tickety" role="tab" aria-selected="false">Tickety</button>
-            </div>
-            <section class="dcsp-tab-panel active" id="dcsp-channels-panel" role="tabpanel">
-                <input id="dcsp-search"
-                    placeholder="Search channels..."
-                    autocomplete="off">
-                <div id="dcsp-list"></div>
-                <button id="dcsp-add">+ Add Current Channel</button>
-            </section>
-            <section class="dcsp-tab-panel" id="dcsp-tickety-panel" role="tabpanel">
-                <div id="dcsp-tickety-content">Tickety tab</div>
-            </section>
+      <div id="dcsp-panel">
+        <div class="dcsp-header"><span>SUPER DISCORD SHORTCUTS</span><button id="dcsp-close" title="Minimize">−</button></div>
+        <div class="dcsp-tabs" role="tablist">
+          <button class="dcsp-tab active" id="dcsp-tab-channels" role="tab" aria-selected="true">Channels</button>
+          <button class="dcsp-tab" id="dcsp-tab-tickety" role="tab" aria-selected="false">Tickety</button>
         </div>
-        <button id="dcsp-toggle" title="Channel Shortcuts">#</button>
-    `;
-
+        <section class="dcsp-tab-panel active" id="dcsp-channels-panel" role="tabpanel">
+          <div class="dcsp-toolbar"><input class="dcsp-search" id="dcsp-search-channels" placeholder="Search channels (fuzzy search)..." autocomplete="off"><select class="dcsp-sort" id="dcsp-sort-channels"><option value="manual">Manual order</option><option value="newest">Newest created</option><option value="oldest">Oldest created</option><option value="az">Alphabetical A–Z</option><option value="za">Alphabetical Z–A</option></select></div>
+          <div class="dcsp-list" id="dcsp-list-channels"></div>
+          <button class="dcsp-add" id="dcsp-add-channels">+ Add Current Channel / Thread</button>
+        </section>
+        <section class="dcsp-tab-panel" id="dcsp-tickety-panel" role="tabpanel">
+          <div class="dcsp-toolbar"><input class="dcsp-search" id="dcsp-search-tickety" placeholder="Search Tickety shortcuts (fuzzy search)..." autocomplete="off"><select class="dcsp-sort" id="dcsp-sort-tickety"><option value="manual">Manual order</option><option value="newest">Newest created</option><option value="oldest">Oldest created</option><option value="az">Alphabetical A–Z</option><option value="za">Alphabetical Z–A</option></select></div>
+          <div class="dcsp-list" id="dcsp-list-tickety"></div>
+          <button class="dcsp-add" id="dcsp-add-tickety">+ Add Current Channel / Thread</button>
+        </section>
+      </div>
+      <button id="dcsp-toggle" title="Channel Shortcuts">#</button>`;
     document.body.appendChild(root);
-
     const status = document.createElement('div');
-    status.id = 'dcsp-status';
-    status.textContent = 'super_discord is running · v' + VERSION;
-    status.setAttribute('aria-label', 'super_discord is running, version ' + VERSION);
+    status.id = 'dcsp-status'; status.textContent = 'super_discord is running · v' + VERSION;
     document.body.appendChild(status);
 
     const panel = root.querySelector('#dcsp-panel');
     const toggle = root.querySelector('#dcsp-toggle');
-    const search = root.querySelector('#dcsp-search');
-    const list = root.querySelector('#dcsp-list');
-    const add = root.querySelector('#dcsp-add');
-    const channelsTab = root.querySelector('#dcsp-tab-channels');
-    const ticketyTab = root.querySelector('#dcsp-tab-tickety');
-    const channelsPanel = root.querySelector('#dcsp-channels-panel');
-    const ticketyPanel = root.querySelector('#dcsp-tickety-panel');
-
-    function activateTab(name) {
-        const channelsActive = name === 'channels';
-        channelsTab.classList.toggle('active', channelsActive);
-        ticketyTab.classList.toggle('active', !channelsActive);
-        channelsTab.setAttribute('aria-selected', String(channelsActive));
-        ticketyTab.setAttribute('aria-selected', String(!channelsActive));
-        channelsPanel.classList.toggle('active', channelsActive);
-        ticketyPanel.classList.toggle('active', !channelsActive);
+    let activeTab = 'channels';
+    const refs = {};
+    for (const tab of ['channels','tickety']) {
+        refs[tab] = {
+            search: root.querySelector('#dcsp-search-' + tab),
+            sort: root.querySelector('#dcsp-sort-' + tab),
+            list: root.querySelector('#dcsp-list-' + tab),
+            add: root.querySelector('#dcsp-add-' + tab),
+            button: root.querySelector('#dcsp-tab-' + tab),
+            section: root.querySelector('#dcsp-' + tab + '-panel')
+        };
+    }
+    function activateTab(tab) {
+        activeTab = tab;
+        for (const name of ['channels','tickety']) {
+            refs[name].button.classList.toggle('active', name === tab);
+            refs[name].button.setAttribute('aria-selected', String(name === tab));
+            refs[name].section.classList.toggle('active', name === tab);
+        }
         requestAnimationFrame(positionPanel);
     }
-
-    channelsTab.addEventListener('click', () => activateTab('channels'));
-    ticketyTab.addEventListener('click', () => activateTab('tickety'));
+    refs.channels.button.addEventListener('click', () => activateTab('channels'));
+    refs.tickety.button.addEventListener('click', () => activateTab('tickety'));
 
     function applyPosition() {
-        const maxLeft = Math.max(0, window.innerWidth - 50);
-        const maxTop = Math.max(0, window.innerHeight - 50);
-
-        const left = Math.max(0, Math.min(
-            Number(data.position.left ?? window.innerWidth - 74),
-            maxLeft
-        ));
-
-        const top = Math.max(0, Math.min(
-            Number(data.position.top ?? window.innerHeight - 74),
-            maxTop
-        ));
-
-        root.style.left = `${left}px`;
-        root.style.top = `${top}px`;
-        root.style.right = 'auto';
-        root.style.bottom = 'auto';
-
-        data.position = { left, top };
+        const left = Math.max(0, Math.min(Number(data.position.left ?? window.innerWidth - 74), window.innerWidth - 50));
+        const top = Math.max(0, Math.min(Number(data.position.top ?? window.innerHeight - 74), window.innerHeight - 50));
+        root.style.left = left + 'px'; root.style.top = top + 'px';
+        data.position = {left,top};
     }
-
     applyPosition();
-
     function positionPanel() {
         if (!panel.classList.contains('open')) return;
-
-        const rect = toggle.getBoundingClientRect();
-        const margin = 10;
-        const gap = 12;
-
-        const panelWidth = Math.min(280, window.innerWidth - margin * 2);
-
-        const spaceAbove = rect.top - gap - margin;
-        const spaceBelow = window.innerHeight - rect.bottom - gap - margin;
-
-        const openAbove = spaceAbove >= spaceBelow;
-        const availableHeight = Math.max(
-            120,
-            openAbove ? spaceAbove : spaceBelow
-        );
-
-        panel.style.width = `${panelWidth}px`;
-        panel.style.maxHeight = `${availableHeight}px`;
-
-        const left = Math.max(
-            margin,
-            Math.min(
-                rect.right - panelWidth,
-                window.innerWidth - panelWidth - margin
-            )
-        );
-
-        panel.style.left = `${left}px`;
-        panel.style.right = 'auto';
-
-        if (openAbove) {
-            panel.style.top = 'auto';
-            panel.style.bottom = `${window.innerHeight - rect.top + gap}px`;
-        } else {
-            panel.style.bottom = 'auto';
-            panel.style.top = `${rect.bottom + gap}px`;
-        }
+        const rect = toggle.getBoundingClientRect(), margin = 10, gap = 12;
+        const width = Math.min(840, window.innerWidth - margin * 2);
+        const above = rect.top > window.innerHeight - rect.bottom;
+        const room = Math.max(160, above ? rect.top - gap - margin : window.innerHeight - rect.bottom - gap - margin);
+        panel.style.width = width + 'px'; panel.style.maxHeight = room + 'px';
+        panel.style.left = Math.max(margin, Math.min(rect.right - width, window.innerWidth - width - margin)) + 'px';
+        if (above) { panel.style.top = 'auto'; panel.style.bottom = (window.innerHeight - rect.top + gap) + 'px'; }
+        else { panel.style.bottom = 'auto'; panel.style.top = (rect.bottom + gap) + 'px'; }
     }
-
-    function expand() {
-        panel.classList.add('open');
-        toggle.textContent = '×';
-        render();
-        requestAnimationFrame(positionPanel);
-    }
-
-    function collapse() {
-        panel.classList.remove('open');
-        toggle.textContent = '#';
-        search.value = '';
-    }
-
-    toggle.addEventListener('click', () => {
-        panel.classList.contains('open') ? collapse() : expand();
-    });
-
+    function expand() { panel.classList.add('open'); toggle.textContent = '×'; renderAll(); requestAnimationFrame(positionPanel); }
+    function collapse() { panel.classList.remove('open'); toggle.textContent = '#'; }
+    toggle.addEventListener('click', () => panel.classList.contains('open') ? collapse() : expand());
     root.querySelector('#dcsp-close').addEventListener('click', collapse);
+    document.addEventListener('pointerdown', e => { if (panel.classList.contains('open') && !root.contains(e.target) && !panel.contains(e.target)) collapse(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') collapse(); });
 
-    document.addEventListener('pointerdown', event => {
-        if (
-            panel.classList.contains('open') &&
-            !root.contains(event.target) &&
-            !panel.contains(event.target)
-        ) {
-            collapse();
-        }
-    });
-
-    document.addEventListener('keydown', event => {
-        if (event.key === 'Escape') collapse();
-    });
-
-    function render() {
-        const query = search.value.toLowerCase().trim();
-
-        const channels = data.channels.filter(channel =>
-            channel.name.toLowerCase().includes(query)
-        );
-
+    function normalize(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,''); }
+    function editDistance(a,b) {
+        if (Math.abs(a.length-b.length) > 3) return 99;
+        let prev = Array.from({length:b.length+1},(_,i)=>i);
+        for(let i=1;i<=a.length;i++){const cur=[i];for(let j=1;j<=b.length;j++)cur[j]=Math.min(cur[j-1]+1,prev[j]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));prev=cur;}
+        return prev[b.length];
+    }
+    function fuzzyMatch(name, query) {
+        const n=normalize(name), q=normalize(query);
+        if(!q || n.includes(q)) return true;
+        if(q.length < 3) return n.startsWith(q);
+        if(editDistance(n,q) <= Math.max(1,Math.floor(q.length*.28))) return true;
+        const words=String(name).toLowerCase().split(/\s+/).map(normalize);
+        return words.some(w=>w.includes(q)||editDistance(w,q)<=Math.max(1,Math.floor(q.length*.28)));
+    }
+    function render(tab) {
+        const list=refs[tab].list, query=refs[tab].search.value.trim(), mode=refs[tab].sort.value;
+        const entries=data[tab].filter(c=>fuzzyMatch(c.name,query)).slice();
+        if(mode==='newest') entries.sort((a,b)=>(b.createdAt||b.addedAt||0)-(a.createdAt||a.addedAt||0));
+        if(mode==='oldest') entries.sort((a,b)=>(a.createdAt||a.addedAt||0)-(b.createdAt||b.addedAt||0));
+        if(mode==='az') entries.sort((a,b)=>a.name.localeCompare(b.name));
+        if(mode==='za') entries.sort((a,b)=>b.name.localeCompare(a.name));
         list.replaceChildren();
-
-        if (!channels.length) {
-            const empty = document.createElement('div');
-            empty.className = 'dcsp-empty';
-            empty.textContent = data.channels.length
-                ? 'No matching channels.'
-                : 'No saved channels yet. Open a channel and add it below.';
-
-            list.appendChild(empty);
-            return;
-        }
-
-        channels.forEach(channel => {
-            const item = document.createElement('div');
-            item.className = 'dcsp-item';
-
-            const hash = document.createElement('span');
-            hash.className = 'dcsp-hash';
-            hash.textContent = '#';
-
-            const name = document.createElement('span');
-            name.className = 'dcsp-name';
-            name.textContent = channel.name;
-            name.title = channel.name;
-
-            const rename = document.createElement('button');
-            rename.className = 'dcsp-action dcsp-rename';
-            rename.textContent = '✎';
-            rename.title = 'Rename shortcut';
-
-            rename.addEventListener('click', event => {
-                event.stopPropagation();
-
-                const newName = prompt(
-                    'Enter a new shortcut name:',
-                    channel.name
-                );
-
-                if (newName === null) return;
-
-                const cleanName = newName.trim();
-
-                if (!cleanName) {
-                    alert('Channel name cannot be empty.');
-                    return;
-                }
-
-                channel.name = cleanName;
-                save();
-                render();
-            });
-
-            const remove = document.createElement('button');
-            remove.className = 'dcsp-action dcsp-remove';
-            remove.textContent = '×';
-            remove.title = 'Remove shortcut';
-
-            remove.addEventListener('click', event => {
-                event.stopPropagation();
-
-                data.channels = data.channels.filter(
-                    c => c.id !== channel.id || c.guild !== channel.guild
-                );
-
-                save();
-                render();
-            });
-
-            item.append(hash, name, rename, remove);
-
-            item.addEventListener('click', () => {
-                navigate(channel);
-            });
-
+        if(!entries.length){const empty=document.createElement('div');empty.className='dcsp-empty';empty.textContent=data[tab].length?'No matching shortcuts.':'No shortcuts saved in this tab yet. Open a channel or thread and add it below.';list.appendChild(empty);return;}
+        entries.forEach(entry=>{
+            const item=document.createElement('div');item.className='dcsp-item';item.draggable=mode==='manual';item.dataset.id=entry.id;
+            const grip=document.createElement('span');grip.className='dcsp-grip';grip.textContent='⠿';grip.title='Drag to reorder (Manual order)';
+            const wrap=document.createElement('div');wrap.className='dcsp-name-wrap';
+            const name=document.createElement('div');name.className='dcsp-name';name.textContent=entry.name;name.title=entry.name;
+            const meta=document.createElement('div');meta.className='dcsp-meta';
+            const created=entry.createdAt ? 'Created: '+dateLabel(entry.createdAt)+' ('+relativeAge(entry.createdAt)+')' : 'Created: unavailable';
+            meta.textContent=created+'  ·  Added: '+dateLabel(entry.addedAt)+'  ·  Last visited: '+(entry.lastVisitedAt?relativeAge(entry.lastVisitedAt):'Never');
+            wrap.append(name,meta);
+            const actions=document.createElement('div');actions.className='dcsp-actions';
+            const action=(label,title,handler,extra='')=>{const b=document.createElement('button');b.className='dcsp-action '+extra;b.textContent=label;b.title=title;b.addEventListener('click',e=>{e.stopPropagation();handler();});actions.appendChild(b);};
+            action('Copy link','Copy channel or thread link',()=>{const url=location.origin+'/channels/'+entry.guild+'/'+entry.id;navigator.clipboard?.writeText(url).then(()=>{status.textContent='Link copied · v'+VERSION;setTimeout(()=>status.textContent='super_discord is running · v'+VERSION,1500);}).catch(()=>prompt('Copy this link:',url));});
+            action('Rename','Rename shortcut',()=>{const value=prompt('Enter a new shortcut name:',entry.name);if(value===null)return;const clean=value.trim();if(!clean){alert('Name cannot be empty.');return;}entry.name=clean;save();render(tab);});
+            action('×','Remove shortcut',()=>{data[tab]=data[tab].filter(x=>x.id!==entry.id);save();render(tab);},'dcsp-remove');
+            item.append(grip,wrap,actions);
+            item.addEventListener('click',()=>navigate(entry,tab));
+            if(mode==='manual'){
+                item.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',entry.id);e.dataTransfer.effectAllowed='move';item.classList.add('dragging');});
+                item.addEventListener('dragend',()=>{item.classList.remove('dragging');list.querySelectorAll('.drag-over').forEach(x=>x.classList.remove('drag-over'));});
+                item.addEventListener('dragover',e=>{e.preventDefault();item.classList.add('drag-over');});
+                item.addEventListener('dragleave',()=>item.classList.remove('drag-over'));
+                item.addEventListener('drop',e=>{e.preventDefault();item.classList.remove('drag-over');const from=e.dataTransfer.getData('text/plain');if(!from||from===entry.id)return;const arr=data[tab],a=arr.findIndex(x=>x.id===from),b=arr.findIndex(x=>x.id===entry.id);if(a<0||b<0)return;const [moved]=arr.splice(a,1);arr.splice(b,0,moved);save();render(tab);});
+            }
             list.appendChild(item);
         });
-
-        requestAnimationFrame(positionPanel);
     }
-
-    function navigate(channel) {
+    function renderAll(){render('channels');render('tickety');}
+    function navigate(entry,tab) {
+        entry.lastVisitedAt=Date.now();save();
         collapse();
-
-        const path = `/channels/${channel.guild}/${channel.id}`;
-
-        const link = [...document.querySelectorAll('a[href]')]
-            .find(a => {
-                try {
-                    return new URL(a.href, location.origin).pathname === path;
-                } catch {
-                    return false;
-                }
-            });
-
-        if (link) {
-            link.click();
-            return;
-        }
-
-        // Client-side fallback; avoids a full browser reload.
-        if (location.pathname !== path) {
-            history.pushState(history.state, '', path);
-            window.dispatchEvent(new PopStateEvent('popstate', {
-                state: history.state
-            }));
-        }
+        const path='/channels/'+entry.guild+'/'+entry.id;
+        if(location.pathname!==path){history.pushState(history.state,'',path);window.dispatchEvent(new PopStateEvent('popstate',{state:history.state}));}
+    }
+    for(const tab of ['channels','tickety']){
+        refs[tab].search.addEventListener('input',()=>render(tab));
+        refs[tab].sort.addEventListener('change',()=>render(tab));
+        refs[tab].add.addEventListener('click',()=>{
+            const route=currentRoute();if(!route){alert('Open a Discord channel or thread first.');return;}
+            if(data[tab].some(c=>c.id===route.id&&c.guild===route.guild)){alert('This shortcut is already saved in this tab.');return;}
+            const now=Date.now();
+            data[tab].push({id:route.id,guild:route.guild,name:channelName(),addedAt:now,createdAt:discordCreatedAt(route.id),lastVisitedAt:null});
+            save();render(tab);
+        });
     }
 
-    add.addEventListener('click', () => {
-        const route = currentRoute();
-
-        if (!route) {
-            alert('Open a Discord server channel first.');
-            return;
-        }
-
-        const existing = data.channels.find(
-            c => c.id === route.id && c.guild === route.guild
-        );
-
-        if (existing) {
-            alert('This channel is already saved.');
-            return;
-        }
-
-        data.channels.push({
-            id: route.id,
-            guild: route.guild,
-            name: channelName()
-        });
-
-        save();
-        render();
-    });
-
-    search.addEventListener('input', render);
-
-    let drag = null;
-    let suppressClick = false;
-
-    toggle.addEventListener('pointerdown', event => {
-        if (event.button !== 0) return;
-
-        drag = {
-            x: event.clientX,
-            y: event.clientY,
-            left: root.getBoundingClientRect().left,
-            top: root.getBoundingClientRect().top,
-            moved: false
-        };
-
-        toggle.setPointerCapture(event.pointerId);
-    });
-
-    toggle.addEventListener('pointermove', event => {
-        if (!drag) return;
-
-        const dx = event.clientX - drag.x;
-        const dy = event.clientY - drag.y;
-
-        if (Math.abs(dx) + Math.abs(dy) > 5) {
-            drag.moved = true;
-        }
-
-        if (!drag.moved) return;
-
-        const left = Math.max(0, Math.min(
-            window.innerWidth - 50,
-            drag.left + dx
-        ));
-
-        const top = Math.max(0, Math.min(
-            window.innerHeight - 50,
-            drag.top + dy
-        ));
-
-        root.style.left = `${left}px`;
-        root.style.top = `${top}px`;
-
-        positionPanel();
-    });
-
-    toggle.addEventListener('pointerup', () => {
-        if (!drag) return;
-
-        if (drag.moved) {
-            const rect = root.getBoundingClientRect();
-
-            data.position = {
-                left: rect.left,
-                top: rect.top
-            };
-
-            save();
-
-            suppressClick = true;
-            setTimeout(() => suppressClick = false, 150);
-        }
-
-        drag = null;
-    });
-
-    toggle.addEventListener('click', event => {
-        if (suppressClick) {
-            event.stopImmediatePropagation();
-            event.preventDefault();
-        }
-    }, true);
-
-    window.addEventListener('resize', () => {
-        applyPosition();
-        positionPanel();
-        save();
-    });
-
-    window.addEventListener('scroll', positionPanel, true);
-
-    console.log('[super_discord] v' + VERSION + ' loaded successfully.');
+    let drag=null,suppressClick=false;
+    toggle.addEventListener('pointerdown',e=>{if(e.button!==0)return;drag={x:e.clientX,y:e.clientY,left:root.getBoundingClientRect().left,top:root.getBoundingClientRect().top,moved:false};toggle.setPointerCapture(e.pointerId);});
+    toggle.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>5)drag.moved=true;if(!drag.moved)return;root.style.left=Math.max(0,Math.min(window.innerWidth-50,drag.left+dx))+'px';root.style.top=Math.max(0,Math.min(window.innerHeight-50,drag.top+dy))+'px';positionPanel();});
+    toggle.addEventListener('pointerup',()=>{if(!drag)return;if(drag.moved){const r=root.getBoundingClientRect();data.position={left:r.left,top:r.top};save();suppressClick=true;setTimeout(()=>suppressClick=false,150);}drag=null;});
+    toggle.addEventListener('click',e=>{if(suppressClick){e.stopImmediatePropagation();e.preventDefault();}},true);
+    window.addEventListener('resize',()=>{applyPosition();positionPanel();save();});
+    window.addEventListener('scroll',positionPanel,true);
+    console.log('[super_discord] v'+VERSION+' loaded successfully.');
 })();
