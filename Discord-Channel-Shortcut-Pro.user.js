@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.5.10
+// @version      1.5.11
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -15,7 +15,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.5.10';
+    const VERSION = '1.5.11';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -163,8 +163,6 @@
       </div>
       <button id="dcsp-toggle" title="Channel Shortcuts">#</button>`;
     document.body.appendChild(root);
-    const detachedPanel = root.querySelector('#dcsp-panel');
-    document.body.appendChild(detachedPanel);
     const status = document.createElement('div');
     status.id = 'dcsp-status'; status.textContent = 'super_discord is running · v' + VERSION;
     document.body.appendChild(status);
@@ -178,18 +176,18 @@
     });
     mountObserver.observe(document.documentElement, {subtree:true, childList:true});
 
-    const panel = document.getElementById('dcsp-panel');
+    const panel = root.querySelector('#dcsp-panel');
     const toggle = root.querySelector('#dcsp-toggle');
     let activeTab = 'channels';
     const refs = {};
     for (const tab of ['channels','tickety','history']) {
         refs[tab] = {
-            search: panel.querySelector('#dcsp-search-' + tab),
-            sort: panel.querySelector('#dcsp-sort-' + tab),
-            list: panel.querySelector('#dcsp-list-' + tab),
-            add: panel.querySelector('#dcsp-add-' + tab),
-            button: panel.querySelector('#dcsp-tab-' + tab),
-            section: panel.querySelector('#dcsp-' + tab + '-panel')
+            search: root.querySelector('#dcsp-search-' + tab),
+            sort: root.querySelector('#dcsp-sort-' + tab),
+            list: root.querySelector('#dcsp-list-' + tab),
+            add: root.querySelector('#dcsp-add-' + tab),
+            button: root.querySelector('#dcsp-tab-' + tab),
+            section: root.querySelector('#dcsp-' + tab + '-panel')
         };
     }
     function activateTab(tab) {
@@ -205,9 +203,9 @@
     refs.tickety.button.addEventListener('click', () => activateTab('tickety'));
     refs.history.button.addEventListener('click', () => activateTab('history'));
 
-    const exportButton = panel.querySelector('#dcsp-export');
-    const importButton = panel.querySelector('#dcsp-import');
-    const importFile = panel.querySelector('#dcsp-import-file');
+    const exportButton = root.querySelector('#dcsp-export');
+    const importButton = root.querySelector('#dcsp-import');
+    const importFile = root.querySelector('#dcsp-import-file');
     exportButton.addEventListener('click', () => {
         const payload = { app:'Super Discord', schemaVersion:1, exportedAt:new Date().toISOString(), data };
         const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json'});
@@ -249,8 +247,8 @@
         panel.style.left = Math.max(margin, Math.min(rect.right - width, window.innerWidth - width - margin)) + 'px';
         panel.style.top = top + 'px'; panel.style.bottom = 'auto';
     }
-    function expand() { root.style.zIndex='1000002'; panel.classList.add('open'); toggle.textContent = '×'; renderAll(); requestAnimationFrame(positionPanel); }
-    function collapse() { panel.classList.remove('open'); root.style.zIndex='999999'; toggle.textContent = '#'; }
+    function expand() { panel.classList.add('open'); toggle.textContent = '×'; renderAll(); requestAnimationFrame(positionPanel); }
+    function collapse() { panel.classList.remove('open'); toggle.textContent = '#'; }
     toggle.addEventListener('click', () => panel.classList.contains('open') ? collapse() : expand());
 
     function normalize(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,''); }
