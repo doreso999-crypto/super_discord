@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.7.4
+// @version      1.7.5
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.7.4';
+    const VERSION = '1.7.5';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -580,18 +580,26 @@
         });
         if(tab==='channels'){
             addOption('Change color',()=>{
+                menu.remove();
                 const palette=[['Default',null],['Slate','#718096'],['Blue','#3979d6'],['Teal','#269b91'],['Green','#4b9b62'],['Amber','#c18a32'],['Rose','#c65d75'],['Purple','#8966c7']];
-                menu.replaceChildren();
-                const back=document.createElement('button');back.type='button';back.textContent='← Back';back.addEventListener('click',event=>{event.stopPropagation();menu.remove();openShortcutMenu(entry,tab,anchor);});menu.appendChild(back);
-                const heading=document.createElement('div');heading.textContent='Choose card color';heading.style.cssText='padding:7px 11px 5px;color:#969cab;font:10px Arial,sans-serif;text-transform:uppercase;letter-spacing:.08em';menu.appendChild(heading);
+                const colorPanel=document.createElement('div');colorPanel.className='dcsp-context-menu dcsp-color-panel';
+                const heading=document.createElement('div');heading.textContent='Choose card color';heading.style.cssText='padding:9px 11px 7px;color:#c4c9d5;font:11px Arial,sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:.08em';colorPanel.appendChild(heading);
                 for(const [label,color] of palette){
                     const option=document.createElement('button');option.type='button';option.className='dcsp-color-option';
                     const swatch=document.createElement('span');swatch.className='dcsp-color-swatch';swatch.style.background=color||'#2b2b2b';
                     const labelNode=document.createElement('span');labelNode.textContent=label+(entry.cardColor===color?'  ✓':'');option.append(swatch,labelNode);
-                    option.addEventListener('click',event=>{event.stopPropagation();if(color)entry.cardColor=color;else delete entry.cardColor;save();menu.remove();render('channels');});
-                    menu.appendChild(option);
+                    option.addEventListener('click',event=>{event.stopPropagation();if(color)entry.cardColor=color;else delete entry.cardColor;save();colorPanel.remove();render('channels');});
+                    colorPanel.appendChild(option);
                 }
-                const rect=anchor.getBoundingClientRect();const mr=menu.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(rect.right+10,window.innerWidth-mr.width-8))+'px';menu.style.top=Math.max(8,Math.min(rect.top,window.innerHeight-mr.height-8))+'px';
+                document.body.appendChild(colorPanel);
+                const rect=anchor.getBoundingClientRect();const panelRect=colorPanel.getBoundingClientRect();const margin=8,gap=10;
+                const left=rect.right+gap+panelRect.width<=window.innerWidth-margin?rect.right+gap:rect.left-panelRect.width-gap;
+                colorPanel.style.left=Math.max(margin,Math.min(left,window.innerWidth-panelRect.width-margin))+'px';
+                colorPanel.style.top=Math.max(margin,Math.min(rect.top+rect.height/2-panelRect.height/2,window.innerHeight-panelRect.height-margin))+'px';
+                const dismissColor=event=>{if(!colorPanel.contains(event.target)){colorPanel.remove();document.removeEventListener('pointerdown',dismissColor,true);document.removeEventListener('keydown',escapeColor,true);}};
+                const escapeColor=event=>{if(event.key==='Escape'){colorPanel.remove();document.removeEventListener('pointerdown',dismissColor,true);document.removeEventListener('keydown',escapeColor,true);}};
+                setTimeout(()=>document.addEventListener('pointerdown',dismissColor,true),0);
+                document.addEventListener('keydown',escapeColor,true);
             });
         }
         if(tab==='history'){
