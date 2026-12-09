@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.5.1
+// @version      1.5.2
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -15,7 +15,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.5.1';
+    const VERSION = '1.5.2';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -72,7 +72,7 @@
         .dcsp-header{display:flex;align-items:center;justify-content:space-between;flex-shrink:0;padding:16px 20px;background:#232428;font-size:17px;font-weight:bold}
         .dcsp-header button{border:0;background:transparent;color:#b5bac1;cursor:pointer;font-size:24px}
         .dcsp-header-actions{display:flex;align-items:center;gap:7px}
-        .dcsp-header-actions .dcsp-action{font-size:11px;padding:7px 9px}
+        .dcsp-header-actions .dcsp-action{border:1px solid #555963;border-radius:7px;background:#383a40;color:#f2f3f5;font-size:14px;font-weight:600;padding:9px 13px;line-height:1.2}.dcsp-header-actions .dcsp-action:hover{background:#4a4d56;border-color:#707581;color:#fff}
         .dcsp-history-note{color:#aeb4bd;font-size:12px;margin-top:5px}
         .dcsp-tabs{display:flex;gap:8px;padding:12px 14px 0;background:#2b2d31}
         .dcsp-tab{flex:1;padding:12px;border:0;border-bottom:3px solid transparent;border-radius:6px 6px 0 0;background:transparent;color:#b5bac1;cursor:pointer;font-size:15px;font-weight:600}
@@ -123,17 +123,17 @@
           <button class="dcsp-tab" id="dcsp-tab-history" role="tab" aria-selected="false">History</button>
         </div>
         <section class="dcsp-tab-panel active" id="dcsp-channels-panel" role="tabpanel">
-          <div class="dcsp-toolbar"><input class="dcsp-search" id="dcsp-search-channels" placeholder="Search channels (fuzzy search)..." autocomplete="off"><select class="dcsp-sort" id="dcsp-sort-channels"><option value="manual">Manual order</option><option value="newest">Newest created</option><option value="oldest">Oldest created</option><option value="az">Alphabetical A–Z</option><option value="za">Alphabetical Z–A</option></select></div>
+          <div class="dcsp-toolbar"><input class="dcsp-search" id="dcsp-search-channels" placeholder="Search" autocomplete="off"><select class="dcsp-sort" id="dcsp-sort-channels"><option value="manual">Manual order</option><option value="newest">Newest created</option><option value="oldest">Oldest created</option><option value="az">Alphabetical A–Z</option><option value="za">Alphabetical Z–A</option></select></div>
           <div class="dcsp-list" id="dcsp-list-channels"></div>
           <button class="dcsp-add" id="dcsp-add-channels">+ Add Current Channel / Thread</button>
         </section>
         <section class="dcsp-tab-panel" id="dcsp-tickety-panel" role="tabpanel">
-          <div class="dcsp-toolbar"><input class="dcsp-search" id="dcsp-search-tickety" placeholder="Search Tickety shortcuts (fuzzy search)..." autocomplete="off"><select class="dcsp-sort" id="dcsp-sort-tickety"><option value="manual">Manual order</option><option value="newest">Newest created</option><option value="oldest">Oldest created</option><option value="az">Alphabetical A–Z</option><option value="za">Alphabetical Z–A</option></select></div>
+          <div class="dcsp-toolbar"><input class="dcsp-search" id="dcsp-search-tickety" placeholder="Search" autocomplete="off"><select class="dcsp-sort" id="dcsp-sort-tickety"><option value="manual">Manual order</option><option value="newest">Newest created</option><option value="oldest">Oldest created</option><option value="az">Alphabetical A–Z</option><option value="za">Alphabetical Z–A</option></select></div>
           <div class="dcsp-list" id="dcsp-list-tickety"></div>
           <button class="dcsp-add" id="dcsp-add-tickety">+ Add Current Channel / Thread</button>
         </section>
         <section class="dcsp-tab-panel" id="dcsp-history-panel" role="tabpanel">
-          <div class="dcsp-toolbar"><input class="dcsp-search" id="dcsp-search-history" placeholder="Search closed shortcuts..." autocomplete="off"><select class="dcsp-sort" id="dcsp-sort-history"><option value="manual">Newest closed</option><option value="oldest">Oldest closed</option><option value="az">Alphabetical A–Z</option><option value="za">Alphabetical Z–A</option></select></div>
+          <div class="dcsp-toolbar"><input class="dcsp-search" id="dcsp-search-history" placeholder="Search" autocomplete="off"><select class="dcsp-sort" id="dcsp-sort-history"><option value="manual">Newest closed</option><option value="oldest">Oldest closed</option><option value="az">Alphabetical A–Z</option><option value="za">Alphabetical Z–A</option></select></div>
           <div class="dcsp-list" id="dcsp-list-history"></div>
         </section>
       </div>
