@@ -76,9 +76,7 @@
         });
         try {
             await fileWriteQueue;
-            const button = document.getElementById('dcsp-local-db');
             externalDatabaseDirty = false;
-            if (button) button.textContent = 'Local DB Connected';
             setDatabaseStatus('connected', 'all changes saved');
             return true;
         } catch (error) {
@@ -126,7 +124,6 @@
         } catch (error) {
             setDatabaseStatus('failed', 'file unavailable');
             const button = document.getElementById('dcsp-local-db');
-            if (button) button.textContent = 'Reconnect Local DB';
         } finally {
             databaseStatusCheckRunning = false;
         }
@@ -140,7 +137,7 @@
         }
         externalDatabaseDirty = true;
         if (localFileHandle) writeExternalDatabase();
-        else setDatabaseStatus('disconnected', 'changes saved in browser only · connect DB to sync');
+        else setDatabaseStatus('disconnected', 'changes saved in browser only · use Set Save Location to connect');
     };
     async function restoreExternalDatabase() {
         try {
@@ -150,7 +147,6 @@
             const permission = await handle.queryPermission({mode:'readwrite'});
             if (permission !== 'granted') {
                 setDatabaseStatus('disconnected', 'permission required');
-                const button = document.getElementById('dcsp-local-db');
                 if (button) button.textContent = 'Reconnect Local DB';
                 statusMessage('Local database needs permission — reconnect');
                 return;
