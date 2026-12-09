@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.3.8
+// @version      1.3.9
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -15,7 +15,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.3.8';
+    const VERSION = '1.3.9';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -65,7 +65,7 @@
         #dcsp-root{position:fixed;z-index:999999;width:50px;height:50px}
         #dcsp-toggle{width:50px;height:50px;border:0;border-radius:50%;background:#5865f2;color:white;font-size:23px;font-weight:bold;cursor:grab;box-shadow:0 4px 15px #0006;touch-action:none}
         #dcsp-toggle:hover{background:#4752c4}
-        #dcsp-panel{position:fixed;display:none;flex-direction:column;width:min(840px,calc(100vw - 20px));max-height:calc(100vh - 20px);overflow:hidden;background:#2b2d31;color:#f2f3f5;border:1px solid #3f4147;border-radius:12px;box-shadow:0 8px 30px #0008;z-index:1000000;box-sizing:border-box}
+        #dcsp-panel{position:fixed;display:none;flex-direction:column;width:min(840px,calc(100vw - 20px));height:min(80vh,calc(100vh - 20px));max-height:calc(100vh - 20px);overflow:hidden;background:#2b2d31;color:#f2f3f5;border:1px solid #3f4147;border-radius:12px;box-shadow:0 8px 30px #0008;z-index:1000000;box-sizing:border-box}
         #dcsp-panel.open{display:flex;animation:dcsp-in .14s ease-out}
         @keyframes dcsp-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
         .dcsp-header{display:flex;align-items:center;justify-content:space-between;flex-shrink:0;padding:16px 20px;background:#232428;font-size:17px;font-weight:bold}
@@ -176,12 +176,12 @@
         if (!panel.classList.contains('open')) return;
         const rect = toggle.getBoundingClientRect(), margin = 10, gap = 12;
         const width = Math.min(840, window.innerWidth - margin * 2);
-        const above = rect.top > window.innerHeight - rect.bottom;
-        const room = Math.max(160, above ? rect.top - gap - margin : window.innerHeight - rect.bottom - gap - margin);
-        panel.style.width = width + 'px'; panel.style.maxHeight = room + 'px';
+        const height = Math.min(Math.round(window.innerHeight * 0.8), window.innerHeight - margin * 2);
+        const preferredTop = rect.bottom + gap;
+        const top = Math.max(margin, Math.min(preferredTop, window.innerHeight - height - margin));
+        panel.style.width = width + 'px'; panel.style.height = height + 'px'; panel.style.maxHeight = height + 'px';
         panel.style.left = Math.max(margin, Math.min(rect.right - width, window.innerWidth - width - margin)) + 'px';
-        if (above) { panel.style.top = 'auto'; panel.style.bottom = (window.innerHeight - rect.top + gap) + 'px'; }
-        else { panel.style.bottom = 'auto'; panel.style.top = (rect.bottom + gap) + 'px'; }
+        panel.style.top = top + 'px'; panel.style.bottom = 'auto';
     }
     function expand() { panel.classList.add('open'); toggle.textContent = '×'; renderAll(); requestAnimationFrame(positionPanel); }
     function collapse() { panel.classList.remove('open'); toggle.textContent = '#'; }
