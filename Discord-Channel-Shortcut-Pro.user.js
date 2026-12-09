@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.3.6
+// @version      1.3.7
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -15,7 +15,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.3.6';
+    const VERSION = '1.3.7';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -94,6 +94,10 @@
         .dcsp-remove{color:#ed7779}
         .dcsp-unread{display:inline-flex;align-items:center;gap:5px;margin-left:8px;padding:3px 7px;border-radius:10px;background:#b8323c;color:#fff;font-size:10px;font-weight:700;letter-spacing:.03em;vertical-align:middle}
         .dcsp-unread:before{content:'';width:6px;height:6px;border-radius:50%;background:#fff}
+        .dcsp-context-menu{position:fixed;z-index:2147483646;min-width:170px;padding:5px;background:#18191c;border:1px solid #41434a;border-radius:8px;box-shadow:0 8px 24px #0009}
+        .dcsp-context-menu button{display:block;width:100%;padding:9px 11px;border:0;border-radius:5px;background:transparent;color:#f2f3f5;text-align:left;font:13px Arial,sans-serif;cursor:pointer}
+        .dcsp-context-menu button:hover{background:#404249}
+
         .dcsp-add{flex-shrink:0;margin:8px 14px 14px;padding:13px;border:0;border-radius:7px;background:#5865f2;color:white;cursor:pointer;font-size:14px;font-weight:bold}
         .dcsp-add:hover{background:#4752c4}
         .dcsp-empty{padding:30px 12px;text-align:center;color:#949ba4;font-size:14px}
@@ -227,6 +231,39 @@
             action('×','Remove shortcut',()=>{const confirmed=confirm('Delete the shortcut “'+entry.name+'” from '+(tab==='tickety'?'Tickety':'Channels')+'?');if(!confirmed)return;data[tab]=data[tab].filter(x=>x.id!==entry.id);save();render(tab);},'dcsp-remove');
             item.append(grip,wrap,actions);
             item.addEventListener('click',()=>navigate(entry,tab));
+            item.addEventListener('contextmenu',e=>{
+                e.preventDefault();
+                e.stopPropagation();
+                document.querySelector('.dcsp-context-menu')?.remove();
+                const destination = tab === 'channels' ? 'tickety' : 'channels';
+                const destinationLabel = destination === 'tickety' ? 'Tickety' : 'Channels';
+                const menu = document.createElement('div');
+                menu.className = 'dcsp-context-menu';
+                menu.style.left = Math.max(8,Math.min(e.clientX,window.innerWidth-190))+'px';
+                menu.style.top = Math.max(8,Math.min(e.clientY,window.innerHeight-54))+'px';
+                const move = document.createElement('button');
+                move.type = 'button';
+                move.textContent = 'Move to ' + destinationLabel;
+                move.addEventListener('click',ev=>{
+                    ev.stopPropagation();
+                    const duplicate = data[destination].some(x=>x.guild===entry.guild && x.id===entry.id);
+                    if (duplicate) {
+                        alert('This channel is already saved in ' + destinationLabel + '.');
+                    } else {
+                        data[tab] = data[tab].filter(x=>!(x.guild===entry.guild && x.id===entry.id));
+                        data[destination].push(entry);
+                        save();
+                        renderAll();
+                    }
+                    menu.remove();
+                });
+                menu.appendChild(move);
+                document.body.appendChild(menu);
+                const dismiss = ev=>{if(!menu.contains(ev.target)){menu.remove();document.removeEventListener('pointerdown',dismiss,true);}};
+                const escape = ev=>{if(ev.key==='Escape'){menu.remove();document.removeEventListener('pointerdown',dismiss,true);document.removeEventListener('keydown',escape,true);}};
+                setTimeout(()=>document.addEventListener('pointerdown',dismiss,true),0);
+                document.addEventListener('keydown',escape,true);
+            });
             if(mode==='manual'){
                 item.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',entry.id);e.dataTransfer.effectAllowed='move';item.classList.add('dragging');});
                 item.addEventListener('dragend',()=>{item.classList.remove('dragging');list.querySelectorAll('.drag-over').forEach(x=>x.classList.remove('drag-over'));});
