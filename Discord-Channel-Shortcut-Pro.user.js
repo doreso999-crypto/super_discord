@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.3.5
+// @version      1.3.6
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -15,7 +15,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.3.5';
+    const VERSION = '1.3.6';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -215,10 +215,10 @@
             const grip=document.createElement('span');grip.className='dcsp-grip';grip.textContent='⠿';grip.title='Drag to reorder (Manual order)';
             const wrap=document.createElement('div');wrap.className='dcsp-name-wrap';
             const name=document.createElement('div');name.className='dcsp-name';name.textContent=entry.name;name.title=entry.name;
-            if(tab==='tickety' && entry.unread){const badge=document.createElement('span');badge.className='dcsp-unread';badge.textContent='NEW ACTIVITY';name.appendChild(badge);}
+            if(entry.activity || (tab==='tickety' && entry.unread)){const badge=document.createElement('span');badge.className='dcsp-unread';badge.textContent='NEW ACTIVITY';name.appendChild(badge);}
             const meta=document.createElement('div');meta.className='dcsp-meta';
             const created=entry.createdAt ? 'Created: '+dateLabel(entry.createdAt)+' ('+relativeAge(entry.createdAt)+')' : 'Created: unavailable';
-            meta.textContent=created+'  ·  Added: '+dateLabel(entry.addedAt)+'  ·  Last visited: '+(entry.lastVisitedAt?relativeAge(entry.lastVisitedAt):'Never')+(tab==='tickety'&&entry.unread?'  ·  Unread activity detected':'');
+            meta.textContent=created+'  ·  Added: '+dateLabel(entry.addedAt)+'  ·  Last visited: '+(entry.lastVisitedAt?relativeAge(entry.lastVisitedAt):'Never')+(entry.activity?'  ·  New message activity detected':'')+(tab==='tickety'&&entry.unread?'  ·  Unread activity detected':'');
             wrap.append(name,meta);
             const actions=document.createElement('div');actions.className='dcsp-actions';
             const action=(label,title,handler,extra='')=>{const b=document.createElement('button');b.className='dcsp-action '+extra;b.textContent=label;b.title=title;b.addEventListener('click',e=>{e.stopPropagation();handler();});actions.appendChild(b);};
@@ -238,6 +238,62 @@
         });
     }
     function renderAll(){render('channels');render('tickety');}
+
+    // Track message-list changes in the currently open channel. This detects messages sent by
+    // the user as well as incoming messages, and applies to saved entries in BOTH tabs.
+    let messageRouteKey = null;
+    let messageScanQueued = false;
+    function latestVisibleMessageId() {
+        const nodes = document.querySelectorAll('[data-list-item-id^="chat-messages-"],li[id^="chat-messages-"],[id^="chat-messages-"]');
+        for (let i = nodes.length - 1; i >= 0; i--) {
+            const node = nodes[i];
+            const raw = node.getAttribute('data-list-item-id') || node.id || '';
+            const match = raw.match(/chat-messages-(\d+)/);
+            if (match) return match[1];
+        }
+        return null;
+    }
+    function scanMessageActivity() {
+        const route = currentRoute();
+        if (!route) { messageRouteKey = null; return; }
+        const routeKey = route.guild + ':' + route.id;
+        const latestId = latestVisibleMessageId();
+        if (!latestId) return;
+        const entries = ['channels','tickety'].flatMap(tab => data[tab].filter(item => item.guild === route.guild && item.id === route.id));
+        if (!entries.length) { messageRouteKey = routeKey; return; }
+        let changed = false;
+        // Establish a baseline when entering a channel; only later message changes count as activity.
+        if (messageRouteKey !== routeKey) {
+            for (const entry of entries) {
+                if (entry.lastMessageId !== latestId) { entry.lastMessageId = latestId; changed = true; }
+            }
+            messageRouteKey = routeKey;
+        } else {
+            for (const entry of entries) {
+                if (entry.lastMessageId && entry.lastMessageId !== latestId) {
+                    entry.activity = true;
+                    entry.activityDetectedAt = Date.now();
+                    entry.lastMessageId = latestId;
+                    changed = true;
+                } else if (!entry.lastMessageId) {
+                    entry.lastMessageId = latestId;
+                    changed = true;
+                }
+            }
+        }
+        if (changed) {
+            save();
+            if (panel.classList.contains('open')) renderAll();
+        }
+    }
+    function queueMessageActivityScan() {
+        if (messageScanQueued) return;
+        messageScanQueued = true;
+        requestAnimationFrame(() => { messageScanQueued = false; scanMessageActivity(); });
+    }
+    const messageObserver = new MutationObserver(queueMessageActivityScan);
+    messageObserver.observe(document.body, {subtree:true, childList:true});
+    scanMessageActivity();
 
     // Detect unread state from Discord's rendered sidebar; no private API or account token is used.
     function scanDiscordUnreadState() {
@@ -260,9 +316,9 @@
     const unreadObserver = new MutationObserver(() => { if (unreadScanQueued) return; unreadScanQueued = true; requestAnimationFrame(() => { unreadScanQueued = false; scanDiscordUnreadState(); }); });
     unreadObserver.observe(document.body, {subtree:true, childList:true, attributes:true, attributeFilter:['aria-label','class','title']});
     scanDiscordUnreadState();
-    window.addEventListener('popstate', scanDiscordUnreadState);
+    window.addEventListener('popstate', () => { scanDiscordUnreadState(); queueMessageActivityScan(); });
     function navigate(entry,tab) {
-        entry.lastVisitedAt=Date.now();if(tab==='tickety'){entry.unread=false;entry.unreadClearedAt=Date.now();}save();
+        entry.lastVisitedAt=Date.now();entry.activity=false;entry.activityClearedAt=Date.now();if(tab==='tickety'){entry.unread=false;entry.unreadClearedAt=Date.now();}save();
         collapse();
         const path='/channels/'+entry.guild+'/'+entry.id;
         if(location.pathname!==path){history.pushState(history.state,'',path);window.dispatchEvent(new PopStateEvent('popstate',{state:history.state}));}
@@ -274,7 +330,7 @@
             const route=currentRoute();if(!route){alert('Open a Discord channel or thread first.');return;}
             if(data[tab].some(c=>c.id===route.id&&c.guild===route.guild)){alert('This shortcut is already saved in this tab.');return;}
             const now=Date.now();
-            data[tab].push({id:route.id,guild:route.guild,name:channelName(),addedAt:now,createdAt:discordCreatedAt(route.id),lastVisitedAt:null});
+            data[tab].push({id:route.id,guild:route.guild,name:channelName(),addedAt:now,createdAt:discordCreatedAt(route.id),lastVisitedAt:null,lastMessageId:latestVisibleMessageId()});
             save();render(tab);
         });
     }
