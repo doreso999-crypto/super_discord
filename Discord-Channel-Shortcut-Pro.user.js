@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.5.6
+// @version      1.5.7
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -15,7 +15,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.5.6';
+    const VERSION = '1.5.7';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -65,7 +65,7 @@
         #dcsp-status{position:fixed;left:12px;top:10px;z-index:999998;padding:5px 8px;border:1px solid rgba(255,255,255,.08);border-radius:6px;background:rgba(28,29,35,.78);color:#aeb3c0;font:10px/1.3 Arial,sans-serif;letter-spacing:.02em;pointer-events:none;user-select:none;backdrop-filter:blur(10px)}
         #dcsp-status:before{content:'';display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:#67c995;vertical-align:1px}
         #dcsp-root{position:fixed;z-index:999999;width:50px;height:50px}
-        #dcsp-toggle{width:46px;height:46px;margin:2px;border:2px solid #f2cf45;border-radius:14px;background:#2463eb;color:#fff;font-size:21px;font-weight:600;cursor:grab;box-shadow:0 4px 16px rgba(20,83,210,.38),0 0 0 1px rgba(242,207,69,.18);touch-action:none;transition:background .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease}
+        #dcsp-toggle{position:relative;z-index:1000001;width:46px;height:46px;margin:2px;border:2px solid #f2cf45;border-radius:14px;background:#2463eb;color:#fff;font-size:21px;font-weight:600;cursor:grab;box-shadow:0 4px 16px rgba(20,83,210,.38),0 0 0 1px rgba(242,207,69,.18);touch-action:none;transition:background .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease}
         #dcsp-toggle:hover{background:#3475ff;border-color:#ffe36a;transform:translateY(-1px);box-shadow:0 7px 20px rgba(20,83,210,.48),0 0 0 2px rgba(242,207,69,.12)}
         #dcsp-toggle:active{transform:scale(.96)}
         #dcsp-panel{position:fixed;display:flex;flex-direction:column;width:min(840px,calc(100vw - 20px));height:min(80vh,calc(100vh - 20px));max-height:calc(100vh - 20px);overflow:hidden;background:var(--dcsp-bg);color:var(--dcsp-text);border:1px solid rgba(255,255,255,.09);border-radius:14px;box-shadow:0 22px 70px rgba(0,0,0,.48);z-index:1000000;box-sizing:border-box;visibility:hidden;opacity:0;pointer-events:none;transform:translateY(9px) scale(.99);transform-origin:top right;transition:opacity .2s ease,transform .24s cubic-bezier(.2,.75,.25,1),visibility .24s}
