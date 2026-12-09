@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.4.7
+// @version      1.4.8
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -15,7 +15,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.4.7';
+    const VERSION = '1.4.8';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -242,6 +242,34 @@
         const words=String(name).toLowerCase().split(/\s+/).map(normalize);
         return words.some(w=>w.includes(q)||editDistance(w,q)<=Math.max(1,Math.floor(q.length*.28)));
     }
+    function openHistoryMenu(entry, x, y) {
+        document.querySelectorAll('.dcsp-context-menu').forEach(menu=>menu.remove());
+        const menu=document.createElement('div');
+        menu.className='dcsp-context-menu';
+        menu.style.left=Math.max(8,Math.min(x,window.innerWidth-190))+'px';
+        menu.style.top=Math.max(8,Math.min(y,window.innerHeight-100))+'px';
+        const addOption=(label,handler,extra='')=>{
+            const button=document.createElement('button');
+            button.type='button';button.textContent=label;if(extra)button.classList.add(extra);
+            button.addEventListener('click',event=>{event.stopPropagation();menu.remove();handler();});
+            menu.appendChild(button);
+        };
+        addOption('Copy link',()=>{
+            const url=location.origin+'/channels/'+entry.guild+'/'+entry.id;
+            const copied=()=>{status.textContent='Link copied · v'+VERSION;setTimeout(()=>status.textContent='super_discord is running · v'+VERSION,1500);};
+            if(navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(copied).catch(()=>prompt('Copy this link:',url));
+            else prompt('Copy this link:',url);
+        });
+        addOption('Delete permanently',()=>{
+            if(!confirm('Permanently delete “'+entry.name+'” from History? This cannot be undone.'))return;
+            data.history=data.history.filter(x=>x.archiveId!==entry.archiveId);save();renderHistory();
+        },'dcsp-remove');
+        document.body.appendChild(menu);
+        const dismiss=event=>{if(!menu.contains(event.target)){menu.remove();document.removeEventListener('pointerdown',dismiss,true);document.removeEventListener('keydown',escape,true);}};
+        const escape=event=>{if(event.key==='Escape'){menu.remove();document.removeEventListener('pointerdown',dismiss,true);document.removeEventListener('keydown',escape,true);}};
+        setTimeout(()=>document.addEventListener('pointerdown',dismiss,true),0);
+        document.addEventListener('keydown',escape,true);
+    }
     function renderHistory() {
         const list=refs.history.list, query=refs.history.search.value.trim(), mode=refs.history.sort.value;
         let entries=data.history.filter(e=>fuzzyMatch(e.name,query)).slice();
@@ -259,10 +287,13 @@
             meta.textContent='Closed: '+dateLabel(entry.closedAt)+' ('+relativeAge(entry.closedAt)+') · From: '+(entry.sourceTab==='tickety'?'Tickety':'Channels');
             wrap.append(name,meta);
             const actions=document.createElement('div');actions.className='dcsp-actions';
-            const visit=document.createElement('button');visit.className='dcsp-action';visit.textContent='Visit';visit.title='Open this channel in Discord';visit.addEventListener('click',e=>{e.stopPropagation();navigate(entry,'history');});
-            const del=document.createElement('button');del.className='dcsp-action dcsp-remove';del.textContent='Delete permanently';del.title='Permanently delete this history record';
-            del.addEventListener('click',e=>{e.stopPropagation();if(!confirm('Permanently delete “'+entry.name+'” from History? This cannot be undone.'))return;data.history=data.history.filter(x=>x.archiveId!==entry.archiveId);save();renderHistory();});
-            actions.append(visit,del);item.append(wrap,actions);item.addEventListener('click',()=>navigate(entry,'history'));list.appendChild(item);
+            const more=document.createElement('button');more.type='button';more.className='dcsp-action';more.textContent='⋯';more.title='More options';more.setAttribute('aria-label','More options');
+            more.addEventListener('click',event=>{event.stopPropagation();const rect=more.getBoundingClientRect();openHistoryMenu(entry,rect.right,rect.bottom+4);});
+            more.addEventListener('contextmenu',event=>{event.preventDefault();event.stopPropagation();openHistoryMenu(entry,event.clientX,event.clientY);});
+            actions.appendChild(more);item.append(wrap,actions);
+            item.addEventListener('click',()=>navigate(entry,'history'));
+            item.addEventListener('contextmenu',event=>{event.preventDefault();event.stopPropagation();openHistoryMenu(entry,event.clientX,event.clientY);});
+            list.appendChild(item);
         });
     }
     function render(tab) {
