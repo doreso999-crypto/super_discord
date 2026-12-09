@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.6.9
+// @version      1.7.0
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.6.9';
+    const VERSION = '1.7.0';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -225,6 +225,8 @@
         .dcsp-notification-dot{position:absolute;top:-4px;right:-4px;width:11px;height:11px;border:2px solid #242424;border-radius:50%;background:#ff3b45;box-shadow:0 0 7px rgba(255,59,69,.7);display:none;pointer-events:none}
         .dcsp-notification-dot.visible{display:block}
         .dcsp-tab .dcsp-notification-dot{top:5px;right:7px;width:8px;height:8px;border-color:#242424;}
+        #dcsp-backdrop{position:fixed;inset:0;z-index:999998;background:rgba(0,0,0,.46);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s ease,visibility .2s ease;backdrop-filter:blur(1.5px)}
+        #dcsp-backdrop.open{opacity:1;visibility:visible;pointer-events:auto}
         #dcsp-panel{position:fixed;display:flex;flex-direction:column;width:min(840px,calc(100vw - 20px));height:min(80vh,calc(100vh - 20px));max-height:calc(100vh - 20px);overflow:hidden;background:var(--dcsp-bg);color:var(--dcsp-text);border:1px solid rgba(255,255,255,.09);border-radius:14px;box-shadow:0 22px 70px rgba(0,0,0,.48);z-index:1000000;box-sizing:border-box;visibility:hidden;opacity:0;pointer-events:none;transform:translateY(9px) scale(.99);transform-origin:top right;transition:opacity .2s ease,transform .24s cubic-bezier(.2,.75,.25,1),visibility .24s}
         #dcsp-panel.open{visibility:visible;opacity:1;pointer-events:auto;transform:translateY(0) scale(1)}
         .dcsp-header{display:flex;align-items:center;justify-content:space-between;flex-shrink:0;padding:17px 20px;background:#23252c;border-bottom:1px solid rgba(255,255,255,.055);font-size:14px;font-weight:650;letter-spacing:.055em}
@@ -290,19 +292,23 @@
         @media(max-width:600px){.dcsp-toolbar{flex-wrap:wrap}.dcsp-sort{width:100%}.dcsp-item{align-items:flex-start;flex-wrap:wrap}.dcsp-actions{margin-left:28px}.dcsp-header{padding:13px 14px}.dcsp-header-actions{gap:5px}.dcsp-header-actions .dcsp-action{padding:7px 8px;font-size:11px}}
         @media(prefers-reduced-motion:reduce){#dcsp-panel,.dcsp-item,.dcsp-tab,.dcsp-action,.dcsp-add,#dcsp-toggle,.dcsp-context-menu{animation:none!important;transition:none!important}}
         /* Simplified, low-contrast interface */
-        #dcsp-panel{background:#242424;border:1px solid #3a3a3a;border-radius:8px;box-shadow:0 10px 28px rgba(0,0,0,.28)}
-        .dcsp-header{padding:13px 16px;background:#242424;border-bottom:1px solid #393939;letter-spacing:.02em;font-weight:600}
-        .dcsp-tabs{gap:0;padding:8px 12px 0;background:#242424;border-bottom:1px solid #393939}
-        .dcsp-tab{border-radius:4px 4px 0 0;font-weight:500}
+        #dcsp-panel{background:#242424;border:1px solid #454545;border-radius:10px;box-shadow:0 16px 44px rgba(0,0,0,.42)}
+        .dcsp-header{padding:14px 17px;background:#272727;border-bottom:1px solid #414141;letter-spacing:.025em;font-weight:600}
+        .dcsp-tabs{gap:3px;padding:9px 12px 0;background:#242424;border-bottom:1px solid #393939}
+        .dcsp-tab{border-radius:5px 5px 0 0;font-weight:550;padding-top:10px;padding-bottom:12px}
         .dcsp-tab.active{background:rgba(255,255,255,.06);color:#f0f0f0}
         .dcsp-tab.active:after{background:#8b9bb4}
-        .dcsp-item{padding:10px 11px;border-radius:6px;background:#2b2b2b}
-        .dcsp-item:hover{background:#303030;border-color:#454545;transform:none}
+        .dcsp-item{padding:11px 12px;border-radius:7px;background:#2b2b2b;border:1px solid #373737}
+        .dcsp-item:hover{background:#323232;border-color:#505050;transform:none}
         .dcsp-item.dcsp-current{border-color:#65758c;background:rgba(101,117,140,.13);box-shadow:inset 2px 0 0 #8798b0}
         .dcsp-search,.dcsp-sort{border-radius:6px;background:#202020;border-color:#414141}
         .dcsp-add{border-radius:6px;background:#30343a;border-color:#50545b;color:#e0e0e0}
         .dcsp-add:hover{background:#383d44;border-color:#656b75;transform:none}
-        #dcsp-toggle{box-shadow:0 2px 8px rgba(0,0,0,.25);border-radius:10px}
+        #dcsp-toggle{box-shadow:0 3px 12px rgba(0,0,0,.32);border-radius:11px;transition:transform .16s ease,box-shadow .16s ease,background .16s ease}
+        #dcsp-toggle:hover{box-shadow:0 5px 16px rgba(0,0,0,.38)}
+        .dcsp-header-actions .dcsp-action{border-radius:6px;padding:7px 10px}
+        .dcsp-add{margin:10px 12px 12px;padding:11px;border-radius:7px}
+        .dcsp-notification-dot{box-shadow:0 0 0 2px #242424,0 0 8px rgba(255,59,69,.55)}
     `);
 
     const root = document.createElement('div');
@@ -331,7 +337,11 @@
           <div class="dcsp-list" id="dcsp-list-history"></div>
         </section>
       </div>
-      <button id="dcsp-toggle" title="Channel Shortcuts">#<span class="dcsp-notification-dot" id="dcsp-floating-notification" aria-label="Unread activity or mention"></span></button>`;
+      <button id="dcsp-toggle" title="Channel Shortcuts"><span id="dcsp-toggle-label">#</span><span class="dcsp-notification-dot" id="dcsp-floating-notification" aria-label="Unread activity or mention"></span></button>`;
+    const backdrop = document.createElement('div');
+    backdrop.id = 'dcsp-backdrop';
+    backdrop.setAttribute('aria-hidden','true');
+    document.body.appendChild(backdrop);
     document.body.appendChild(root);
     const status = document.createElement('div');
     status.id = 'dcsp-status'; status.textContent = 'super_discord is running · v' + VERSION;
@@ -343,6 +353,7 @@
     // Keep the floating launcher and running indicator mounted across rerenders.
     const mountObserver = new MutationObserver(() => {
         if (!document.body) return;
+        if (!backdrop.isConnected) document.body.appendChild(backdrop);
         if (!root.isConnected) document.body.appendChild(root);
         if (!status.isConnected) document.body.appendChild(status);
     });
@@ -521,8 +532,9 @@
         panel.style.left = Math.max(margin, Math.min(rect.right - width, window.innerWidth - width - margin)) + 'px';
         panel.style.top = top + 'px'; panel.style.bottom = 'auto';
     }
-    function expand() { panel.classList.add('open'); toggle.textContent = '×'; renderAll(); requestAnimationFrame(positionPanel); }
-    function collapse() { panel.classList.remove('open'); toggle.textContent = '#'; }
+    function expand() { panel.classList.add('open'); backdrop.classList.add('open'); root.querySelector('#dcsp-toggle-label').textContent = '×'; renderAll(); requestAnimationFrame(positionPanel); }
+    function collapse() { panel.classList.remove('open'); backdrop.classList.remove('open'); root.querySelector('#dcsp-toggle-label').textContent = '#'; }
+    backdrop.addEventListener('click', collapse);
     toggle.addEventListener('click', async () => { await databaseReady; panel.classList.contains('open') ? collapse() : expand(); });
 
     function normalize(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,''); }
