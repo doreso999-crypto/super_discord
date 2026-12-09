@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.5.11
+// @version      1.6.0
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -15,7 +15,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.5.11';
+    const VERSION = '1.6.0';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -29,7 +29,96 @@
     data.history = Array.isArray(data.history) ? data.history : [];
     data.position = data.position || { left: window.innerWidth - 74, top: window.innerHeight - 74 };
 
-    const save = () => localStorage.setItem(KEY, JSON.stringify(data));
+    let localFileHandle = null;
+    let fileWriteQueue = Promise.resolve();
+    let databaseReady = Promise.resolve();
+    const DB_HANDLE_KEY = 'database';
+    function openHandleStore() {
+        return new Promise((resolve,reject) => {
+            const request = indexedDB.open('super-discord-file-handles',1);
+            request.onupgradeneeded = () => request.result.createObjectStore('handles');
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+    }
+    async function storeFileHandle(handle) {
+        const db = await openHandleStore();
+        await new Promise((resolve,reject) => {
+            const tx = db.transaction('handles','readwrite');
+            tx.objectStore('handles').put(handle,DB_HANDLE_KEY);
+            tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+        });
+        db.close();
+    }
+    async function getStoredFileHandle() {
+        const db = await openHandleStore();
+        const value = await new Promise((resolve,reject) => {
+            const tx = db.transaction('handles','readonly');
+            const request = tx.objectStore('handles').get(DB_HANDLE_KEY);
+            request.onsuccess = () => resolve(request.result || null);
+            request.onerror = () => reject(request.error);
+        });
+        db.close(); return value;
+    }
+    const validDatabase = value => !!value && Array.isArray(value.channels) && Array.isArray(value.tickety) && (value.history === undefined || Array.isArray(value.history));
+    const databasePayload = () => ({app:'Super Discord',schemaVersion:1,exportedAt:new Date().toISOString(),data});
+    async function writeExternalDatabase() {
+        if (!localFileHandle) return;
+        const snapshot = JSON.stringify(databasePayload(),null,2);
+        fileWriteQueue = fileWriteQueue.then(async () => {
+            const writable = await localFileHandle.createWritable();
+            await writable.write(snapshot);
+            await writable.close();
+        });
+        try {
+            await fileWriteQueue;
+            const button = document.getElementById('dcsp-local-db');
+            if (button) button.textContent = 'Local DB Connected';
+        } catch (error) {
+            console.error('[super_discord] local database write failed:',error);
+            const button = document.getElementById('dcsp-local-db');
+            if (button) button.textContent = 'Reconnect Local DB';
+            statusMessage('Local file save failed — reconnect required');
+        }
+    }
+    function statusMessage(message) {
+        const node = document.getElementById('dcsp-status');
+        if (node) node.textContent = message + ' · v' + VERSION;
+    }
+    const save = () => {
+        try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (error) { console.warn('[super_discord] local cache write failed:',error); }
+        if (localFileHandle) writeExternalDatabase();
+    };
+    async function restoreExternalDatabase() {
+        try {
+            const handle = await getStoredFileHandle();
+            if (!handle) return;
+            localFileHandle = handle;
+            const permission = await handle.queryPermission({mode:'readwrite'});
+            if (permission !== 'granted') {
+                const button = document.getElementById('dcsp-local-db');
+                if (button) button.textContent = 'Reconnect Local DB';
+                statusMessage('Local database needs permission — reconnect');
+                return;
+            }
+            const file = await handle.getFile();
+            const parsed = file.size ? JSON.parse(await file.text()) : null;
+            const imported = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+            if (validDatabase(imported)) {
+                data = {...imported,channels:imported.channels,tickety:imported.tickety,history:Array.isArray(imported.history)?imported.history:[],position:imported.position || data.position};
+                applyPosition();
+                statusMessage('Local database loaded');
+            } else {
+                statusMessage('Local database file is invalid — reconnect to repair');
+                localFileHandle = null;
+            }
+        } catch (error) {
+            console.warn('[super_discord] could not restore local database:',error);
+            localFileHandle = null;
+            statusMessage('Local database unavailable — reconnect');
+        }
+    }
+    databaseReady = restoreExternalDatabase();
     const currentRoute = () => {
         const m = location.pathname.match(/^\/channels\/(\d+)\/(\d+)/);
         return m ? { guild: m[1], id: m[2] } : null;
@@ -140,7 +229,7 @@
     root.id = 'dcsp-root';
     root.innerHTML = `
       <div id="dcsp-panel">
-        <div class="dcsp-header"><span>SUPER DISCORD SHORTCUTS</span><div class="dcsp-header-actions"><button type="button" class="dcsp-action" id="dcsp-export">Export DB</button><button type="button" class="dcsp-action" id="dcsp-import">Import DB</button><input id="dcsp-import-file" type="file" accept="application/json,.json" hidden></div></div>
+        <div class="dcsp-header"><span>SUPER DISCORD SHORTCUTS</span><div class="dcsp-header-actions"><button type="button" class="dcsp-action" id="dcsp-local-db">Connect Local DB</button><button type="button" class="dcsp-action" id="dcsp-export">Export DB</button><button type="button" class="dcsp-action" id="dcsp-import">Import DB</button><input id="dcsp-import-file" type="file" accept="application/json,.json" hidden></div></div>
         <div class="dcsp-tabs" role="tablist">
           <button class="dcsp-tab active" id="dcsp-tab-channels" role="tab" aria-selected="true">Channels</button>
           <button class="dcsp-tab" id="dcsp-tab-tickety" role="tab" aria-selected="false">Tickety</button>
@@ -203,6 +292,58 @@
     refs.tickety.button.addEventListener('click', () => activateTab('tickety'));
     refs.history.button.addEventListener('click', () => activateTab('history'));
 
+    const localDbButton = root.querySelector('#dcsp-local-db');
+    localDbButton.addEventListener('click', async () => {
+        try {
+            if (!('showSaveFilePicker' in window)) throw new Error('This browser does not support direct local-file access. Use Microsoft Edge or Chrome.');
+            let handle = localFileHandle;
+            if (handle) {
+                const permission = await handle.requestPermission({mode:'readwrite'});
+                if (permission === 'granted') {
+                    const file = await handle.getFile();
+                    const parsed = file.size ? JSON.parse(await file.text()) : null;
+                    const imported = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+                    if (validDatabase(imported) && confirm('Load the saved local database and replace the current in-browser data?')) {
+                        data = {...imported,channels:imported.channels,tickety:imported.tickety,history:Array.isArray(imported.history)?imported.history:[],position:imported.position || data.position};
+                        applyPosition(); renderAll();
+                    }
+                    await storeFileHandle(handle);
+                    await writeExternalDatabase();
+                    localDbButton.textContent = 'Local DB Connected';
+                    statusMessage('Local database connected');
+                    return;
+                }
+            }
+            handle = await window.showSaveFilePicker({
+                suggestedName:'super-discord-database.json',
+                types:[{description:'Super Discord database',accept:{'application/json':['.json']}}]
+            });
+            const file = await handle.getFile();
+            if (file.size) {
+                let parsed = null;
+                try { parsed = JSON.parse(await file.text()); } catch {}
+                const imported = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+                if (validDatabase(imported)) {
+                    if (!confirm('This file already contains a Super Discord database. Load it and replace the current data? Choose Cancel to keep the current data and use this file as its destination.')) {
+                        // Keep the current in-memory database and use the selected file as its new destination.
+                    } else {
+                        data = {...imported,channels:imported.channels,tickety:imported.tickety,history:Array.isArray(imported.history)?imported.history:[],position:imported.position || data.position};
+                        applyPosition(); renderAll();
+                    }
+                } else if (!confirm('The selected file is not a valid Super Discord database. Overwrite it with the current database?')) {
+                    return;
+                }
+            }
+            localFileHandle = handle;
+            await storeFileHandle(handle);
+            await writeExternalDatabase();
+            localDbButton.textContent = 'Local DB Connected';
+            statusMessage('Local database connected — automatic saving enabled');
+        } catch (error) {
+            console.error('[super_discord] local database connection failed:',error);
+            alert('Could not connect the local database: ' + (error?.message || error));
+        }
+    });
     const exportButton = root.querySelector('#dcsp-export');
     const importButton = root.querySelector('#dcsp-import');
     const importFile = root.querySelector('#dcsp-import-file');
@@ -249,7 +390,7 @@
     }
     function expand() { panel.classList.add('open'); toggle.textContent = '×'; renderAll(); requestAnimationFrame(positionPanel); }
     function collapse() { panel.classList.remove('open'); toggle.textContent = '#'; }
-    toggle.addEventListener('click', () => panel.classList.contains('open') ? collapse() : expand());
+    toggle.addEventListener('click', async () => { await databaseReady; panel.classList.contains('open') ? collapse() : expand(); });
 
     function normalize(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,''); }
     function editDistance(a,b) {
