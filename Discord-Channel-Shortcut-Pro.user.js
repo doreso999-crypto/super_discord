@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version 1.8.1
+// @version 1.8.2
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.8.1';
+    const VERSION = '1.8.2';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -914,13 +914,16 @@
             if (!savedEntries.length) continue;
             const activeRouteNow = currentRoute();
             if (activeRouteNow && savedEntries.some(item => item.guild === activeRouteNow.guild && item.id === activeRouteNow.id)) continue;
-            // Unread state can live on the outer channel-row wrapper; mention count is a numeric badge.
-            const row = node.closest('li') || node.parentElement?.parentElement || node.parentElement;
-            const aria = (node.getAttribute('aria-label') || '') + ' ' + (row?.getAttribute('aria-label') || '');
-            const classes = [node, row, ...((row || node).querySelectorAll ? (row || node).querySelectorAll('[class]') : [])]
-                .map(el => typeof el?.className === 'string' ? el.className : '')
-                .join(' ');
-            const mentionBadge = row?.querySelector('[class*="mentionsBadge"]');
+            // Walk a few ancestors because Discord places unread classes and mention badges
+            // on different elements within the channel row.
+            const rowAncestors = [node];
+            let parent = node.parentElement;
+            for (let depth = 0; parent && depth < 5; depth++, parent = parent.parentElement) rowAncestors.push(parent);
+            const row = rowAncestors[rowAncestors.length - 1];
+            const aria = rowAncestors.map(el => el.getAttribute?.('aria-label') || '').join(' ');
+            const classes = rowAncestors.map(el => typeof el.className === 'string' ? el.className : '').join(' ') + ' ' +
+                [...node.querySelectorAll('[class]')].map(el => typeof el.className === 'string' ? el.className : '').join(' ');
+            const mentionBadge = row?.querySelector('[class*="mentionsBadge"]') || node.querySelector('[class*="mentionsBadge"]');
             const mentionCountText = mentionBadge?.textContent?.trim() || '';
             const hasMentionBadge = !!mentionBadge && /^\\d+$/.test(mentionCountText) && Number(mentionCountText) > 0;
             const mentioned = hasMentionBadge || /\\b\\d+\\s+mentions?\\b/i.test(aria) || /\\bmention\\b/i.test(aria);
@@ -946,10 +949,23 @@
         }
     }
     let unreadScanQueued = false;
-    const unreadObserver = new MutationObserver(() => { if (unreadScanQueued) return; unreadScanQueued = true; requestAnimationFrame(() => { unreadScanQueued = false; scanDiscordUnreadState(); }); });
+    const unreadObserver = new MutationObserver(records => {
+        // Ignore message-list and unrelated UI mutations; only sidebar changes trigger a scan.
+        const relevant = records.some(record => {
+            const target = record.target?.nodeType === 1 ? record.target : record.target?.parentElement;
+            if (target?.closest?.('#channels')) return true;
+            return [...(record.addedNodes || []), ...(record.removedNodes || [])].some(node =>
+                node.nodeType === 1 && (node.id === 'channels' || node.querySelector?.('#channels'))
+            );
+        });
+        if (!relevant || unreadScanQueued) return;
+        unreadScanQueued = true;
+        requestAnimationFrame(() => { unreadScanQueued = false; scanDiscordUnreadState(); });
+    });
     unreadObserver.observe(document.body, {subtree:true, childList:true, attributes:true, attributeFilter:['aria-label','class','title']});
     scanDiscordUnreadState();
-    // No interval polling: react only to Discord DOM mutations and navigation.\n    window.addEventListener('popstate', () => { scanDiscordUnreadState(); queueMessageActivityScan(); });
+    // No interval polling: react only to Discord sidebar mutations and navigation.
+    window.addEventListener('popstate', () => { scanDiscordUnreadState(); queueMessageActivityScan(); });
 
     let pendingTicketClose = null;
     // Capture the channel Discord creates after the Monitoring Issues button is clicked.
