@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.6.6
+// @version      1.6.7
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.6.6';
+    const VERSION = '1.6.7';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -264,7 +264,7 @@
         .dcsp-action:hover{background:#393e4a;border-color:#555c6d;color:#fff}
         .dcsp-remove{color:var(--dcsp-danger)}
         .dcsp-unread{display:inline-flex;align-items:center;gap:5px;margin-left:8px;padding:3px 7px;border-radius:5px;background:rgba(203,75,88,.17);color:#f09aa2;font-size:9px;font-weight:700;letter-spacing:.045em;vertical-align:middle}
-        .dcsp-unread:before{content:'';width:5px;height:5px;border-radius:50%;background:#e77c87}
+        .dcsp-unread:before{content:'';width:5px;height:5px;border-radius:50%;background:#e77c87}.dcsp-unread.dcsp-new-activity{background:rgba(75,139,203,.17);color:#91c5f3}.dcsp-unread.dcsp-new-activity:before{background:#72b5f0}
         .dcsp-context-menu{position:fixed;z-index:2147483646;min-width:170px;padding:5px;background:#242730;border:1px solid var(--dcsp-line);border-radius:9px;box-shadow:0 12px 34px rgba(0,0,0,.42);box-sizing:border-box;animation:dcsp-menu-in .13s ease both}
         .dcsp-context-menu:before{content:'';position:absolute;top:var(--dcsp-arrow-y,20px);width:0;height:0;border-top:8px solid transparent;border-bottom:8px solid transparent}
         .dcsp-context-menu[data-side='right']:before{left:-9px;border-right:9px solid var(--dcsp-line)}
@@ -629,16 +629,16 @@
             const name=document.createElement('div');name.className='dcsp-name';name.textContent=entry.name;name.title=entry.name;
             const staleTickety = tab === 'tickety' && entry.lastVisitedAt && (Date.now() - entry.lastVisitedAt >= 6 * 86400000);
             if(staleTickety) name.classList.add('dcsp-stale');
-            if(entry.activity || (tab==='tickety' && entry.unread)){const badge=document.createElement('span');badge.className='dcsp-unread';badge.textContent='NEW ACTIVITY';name.appendChild(badge);}
+            if(entry.mentioned || entry.activity || entry.unread){const badge=document.createElement('span');badge.className='dcsp-unread'+(entry.mentioned?'':' dcsp-new-activity');badge.textContent=entry.mentioned?'MENTION':'NEW ACTIVITY';name.appendChild(badge);}
             const meta=document.createElement('div');meta.className='dcsp-meta';
             const created=entry.createdAt ? 'Created: '+dateLabel(entry.createdAt)+' ('+relativeAge(entry.createdAt)+')' : 'Created: unavailable';
             const details = tab === 'channels'
                 ? ''
                 : created+'  ·  Added: '+dateLabel(entry.addedAt)+'  ·  Last visited: '+(entry.lastVisitedAt?relativeAge(entry.lastVisitedAt):'Never');
             meta.textContent = tab === 'channels'
-                ? (entry.activity ? 'New message activity detected' : '')
-                : details+(entry.activity?'  ·  New message activity detected':'')+(entry.unread?'  ·  Unread activity detected':'');
-            meta.hidden = tab === 'channels' && !entry.activity;
+                ? (entry.mentioned ? 'You were mentioned' : entry.unread ? 'Unread activity detected' : entry.activity ? 'New message activity detected' : '')
+                : details+(entry.mentioned?'  ·  You were mentioned':'')+(entry.activity?'  ·  New message activity detected':'')+(entry.unread?'  ·  Unread activity detected':'');
+            meta.hidden = tab === 'channels' && !entry.activity && !entry.unread && !entry.mentioned;
             if(staleTickety){const warning=document.createElement('div');warning.className='dcsp-stale-warning';warning.textContent='Not visited for 6+ days — this ticket may close soon.';meta.appendChild(warning);}
             wrap.append(name,meta);
             const actions=document.createElement('div');actions.className='dcsp-actions';
@@ -731,22 +731,50 @@
     messageObserver.observe(document.body, {subtree:true, childList:true});
     scanMessageActivity();
 
-    // Detect unread state from Discord's rendered sidebar; no private API or account token is used.
+    // Detect unread and mention states from Discord's rendered channel/thread sidebar.
+    // Discord renders these as [data-list-item-id="channels___<ID>"], not anchor hrefs.
     function scanDiscordUnreadState() {
         let changed = false;
-        const selector = '[aria-label*="unread" i],[aria-label*="new message" i],[class*="unread" i],[class*="Unread" i],[class*="mention" i]';
-        for (const anchor of document.querySelectorAll('a[href*="/channels/"]')) {
-            let match; try { match = new URL(anchor.href, location.origin).pathname.match(/^\/channels\/(\d+)\/(\d+)(?:\/|$)/); } catch {}
-            if (!match) continue;
-            const saved = data.tickety.find(item => item.guild === match[1] && item.id === match[2]);
-            if (!saved || saved.unread) continue;
-            const signals = [anchor.getAttribute('aria-label') || '', anchor.getAttribute('title') || '', typeof anchor.className === 'string' ? anchor.className : ''];
-            for (const el of anchor.querySelectorAll(selector)) signals.push((el.getAttribute('aria-label') || '') + ' ' + (typeof el.className === 'string' ? el.className : ''));
-            if (/unread|new.?message|mention|modeUnread/i.test(signals.join(' '))) { saved.unread = true; saved.unreadDetectedAt = Date.now(); changed = true; }
+        const entries = [...data.channels, ...data.tickety];
+        for (const node of document.querySelectorAll('[data-list-item-id^="channels___"]')) {
+            const rawId = node.getAttribute('data-list-item-id') || '';
+            const id = rawId.slice('channels___'.length);
+            if (!/^\d+$/.test(id)) continue;
+            const savedEntries = entries.filter(item => String(item.id) === id);
+            if (!savedEntries.length) continue;
+            const row = node.closest('li[role="listitem"]') || node.parentElement;
+            const aria = (node.getAttribute('aria-label') || '') + ' ' + (row?.getAttribute('aria-label') || '');
+            const classes = [node, row, ...((row || node).querySelectorAll ? (row || node).querySelectorAll('[class]') : [])]
+                .map(el => typeof el?.className === 'string' ? el.className : '')
+                .join(' ');
+            const mentioned = /\b\d+\s+mentions?\b/i.test(aria) || /\bmention\b/i.test(aria);
+            const unread = /modeUnread(?:Important)?_[\w-]+|unreadImportant_[\w-]+/.test(classes);
+            if (!mentioned && !unread) continue;
+            for (const entry of savedEntries) {
+                if (mentioned && !entry.mentioned) {
+                    entry.mentioned = true;
+                    entry.mentionedAt = Date.now();
+                    changed = true;
+                }
+                if ((mentioned || unread) && !entry.unread) {
+                    entry.unread = true;
+                    entry.unreadDetectedAt = Date.now();
+                    changed = true;
+                }
+            }
         }
         const active = currentRoute();
-        if (active) { const opened = data.tickety.find(item => item.guild === active.guild && item.id === active.id); if (opened && opened.unread) { opened.unread = false; opened.unreadClearedAt = Date.now(); changed = true; } }
-        if (changed) { save(); if (panel.classList.contains('open') && activeTab === 'tickety') render('tickety'); }
+        if (active) {
+            for (const entry of entries) {
+                if (entry.guild === active.guild && entry.id === active.id && (entry.unread || entry.mentioned)) {
+                    entry.unread = false;
+                    entry.mentioned = false;
+                    entry.unreadClearedAt = Date.now();
+                    changed = true;
+                }
+            }
+        }
+        if (changed) { save(); if (panel.classList.contains('open')) renderAll(); }
     }
     let unreadScanQueued = false;
     const unreadObserver = new MutationObserver(() => { if (unreadScanQueued) return; unreadScanQueued = true; requestAnimationFrame(() => { unreadScanQueued = false; scanDiscordUnreadState(); }); });
@@ -849,7 +877,7 @@
         }
     }, true);
     function navigate(entry,tab) {
-        entry.lastVisitedAt=Date.now();entry.activity=false;entry.activityClearedAt=Date.now();if(tab==='tickety'){entry.unread=false;entry.unreadClearedAt=Date.now();}save();
+        entry.lastVisitedAt=Date.now();entry.activity=false;entry.activityClearedAt=Date.now();entry.unread=false;entry.mentioned=false;entry.unreadClearedAt=Date.now();save();
         collapse();
         const path='/channels/'+entry.guild+'/'+entry.id;
         if(location.pathname!==path){history.pushState(history.state,'',path);window.dispatchEvent(new PopStateEvent('popstate',{state:history.state}));}
