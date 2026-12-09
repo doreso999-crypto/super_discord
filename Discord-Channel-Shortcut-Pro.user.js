@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.7.5
+// @version 1.7.6
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.7.5';
+    const VERSION = '1.7.6';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -222,9 +222,9 @@
         #dcsp-toggle{position:relative;z-index:1000001;width:46px;height:46px;margin:2px;border:2px solid #f2cf45;border-radius:14px;background:#2463eb;color:#fff;font-size:21px;font-weight:600;cursor:grab;box-shadow:0 4px 16px rgba(20,83,210,.38),0 0 0 1px rgba(242,207,69,.18);touch-action:none;transition:background .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease}
         #dcsp-toggle:hover{background:#3475ff;border-color:#ffe36a;transform:translateY(-1px);box-shadow:0 7px 20px rgba(20,83,210,.48),0 0 0 2px rgba(242,207,69,.12)}
         #dcsp-toggle:active{transform:scale(.96)}
-        .dcsp-notification-dot{position:absolute;top:-4px;right:-4px;width:11px;height:11px;border:2px solid #242424;border-radius:50%;background:#ff3b45;box-shadow:0 0 7px rgba(255,59,69,.7);display:none;pointer-events:none}
+        .dcsp-notification-dot{position:absolute;top:-4px;right:-4px;width:10px;height:10px;border:0;border-radius:50%;background:#ff3b45;box-shadow:none;display:none;pointer-events:none}
         .dcsp-notification-dot.visible{display:block}
-        .dcsp-tab .dcsp-notification-dot{top:5px;right:7px;width:8px;height:8px;border-color:#242424;}
+        .dcsp-tab .dcsp-notification-dot{top:5px;right:7px;width:8px;height:8px;border:0;box-shadow:none}
         #dcsp-backdrop{position:fixed;inset:0;z-index:999998;background:rgba(0,0,0,.46);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s ease,visibility .2s ease;backdrop-filter:blur(1.5px)}
         #dcsp-backdrop.open{opacity:1;visibility:visible;pointer-events:auto}
         #dcsp-panel{position:fixed;display:flex;flex-direction:column;width:min(840px,calc(100vw - 20px));height:min(80vh,calc(100vh - 20px));max-height:calc(100vh - 20px);overflow:hidden;background:var(--dcsp-bg);color:var(--dcsp-text);border:1px solid rgba(255,255,255,.09);border-radius:14px;box-shadow:0 22px 70px rgba(0,0,0,.48);z-index:1000000;box-sizing:border-box;visibility:hidden;opacity:0;pointer-events:none;transform:translateY(9px) scale(.99);transform-origin:top right;transition:opacity .2s ease,transform .24s cubic-bezier(.2,.75,.25,1),visibility .24s}
@@ -319,7 +319,7 @@
         #dcsp-toggle:hover{box-shadow:0 5px 16px rgba(0,0,0,.38)}
         .dcsp-header-actions .dcsp-action{border-radius:6px;padding:7px 10px}
         .dcsp-add{margin:10px 12px 12px;padding:11px;border-radius:7px}
-        .dcsp-notification-dot{box-shadow:0 0 0 2px #242424,0 0 8px rgba(255,59,69,.55)}
+        .dcsp-notification-dot{border:0;box-shadow:none}
     `);
 
     const root = document.createElement('div');
