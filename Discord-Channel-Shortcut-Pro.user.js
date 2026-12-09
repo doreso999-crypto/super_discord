@@ -16,12 +16,13 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.6.3';
+    const VERSION = '1.6.4';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
     document.getElementById('dcsp-panel')?.remove();
     document.getElementById('dcsp-status')?.remove();
+    document.getElementById('dcsp-db-status')?.remove();
 
     let data;
     try { data = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { data = {}; }
@@ -95,7 +96,7 @@
     }
     let databaseStatusCheckRunning = false;
     function setDatabaseStatus(state, detail) {
-        const nodes = [document.getElementById('dcsp-db-status'), document.getElementById('dcsp-db-inline')].filter(Boolean);
+        const nodes = [document.getElementById('dcsp-db-inline')].filter(Boolean);
         const label = (state === 'connected' ? 'CONNECTED' :
             state === 'checking' ? 'CHECKING…' :
             state === 'failed' ? 'SAVE FAILED' :
@@ -216,12 +217,6 @@
         :root{--dcsp-bg:#202127;--dcsp-surface:#262830;--dcsp-raised:#2c2f38;--dcsp-line:#393d48;--dcsp-text:#e7e9ef;--dcsp-muted:#969cab;--dcsp-accent:#7885f5;--dcsp-accent-soft:rgba(120,133,245,.13);--dcsp-danger:#e47d86}
         #dcsp-status{position:fixed;left:12px;top:10px;z-index:999998;padding:5px 8px;border:1px solid rgba(255,255,255,.08);border-radius:6px;background:rgba(28,29,35,.78);color:#aeb3c0;font:10px/1.3 Arial,sans-serif;letter-spacing:.02em;pointer-events:none;user-select:none;backdrop-filter:blur(10px)}
         #dcsp-status:before{content:'';display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:#67c995;vertical-align:1px}
-        #dcsp-db-status{position:fixed;left:12px;top:38px;z-index:999998;padding:6px 9px;border:1px solid rgba(255,255,255,.12);border-radius:6px;background:rgba(28,29,35,.9);color:#d5d8e0;font:10px/1.3 Arial,sans-serif;font-weight:650;letter-spacing:.035em;pointer-events:none;user-select:none;backdrop-filter:blur(10px)}
-        #dcsp-db-status:before{content:'';display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:#969cab;vertical-align:0}
-        #dcsp-db-status[data-state="connected"]:before{background:#67c995;box-shadow:0 0 7px rgba(103,201,149,.55)}
-        #dcsp-db-status[data-state="disconnected"]:before{background:#e5b45f}
-        #dcsp-db-status[data-state="failed"]:before{background:#e47d86;box-shadow:0 0 7px rgba(228,125,134,.5)}
-        #dcsp-db-status[data-state="checking"]:before{background:#8da6e8}
         #dcsp-root{position:fixed;z-index:999999;width:50px;height:50px}
         #dcsp-toggle{position:relative;z-index:1000001;width:46px;height:46px;margin:2px;border:2px solid #f2cf45;border-radius:14px;background:#2463eb;color:#fff;font-size:21px;font-weight:600;cursor:grab;box-shadow:0 4px 16px rgba(20,83,210,.38),0 0 0 1px rgba(242,207,69,.18);touch-action:none;transition:background .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease}
         #dcsp-toggle:hover{background:#3475ff;border-color:#ffe36a;transform:translateY(-1px);box-shadow:0 7px 20px rgba(20,83,210,.48),0 0 0 2px rgba(242,207,69,.12)}
@@ -237,8 +232,12 @@
         #dcsp-db-inline{min-width:0;color:#d5d8e0;font-weight:650;letter-spacing:.025em}
         #dcsp-db-inline:before{content:'';display:inline-block;width:7px;height:7px;margin-right:8px;border-radius:50%;background:#969cab;vertical-align:0}
         #dcsp-db-inline[data-state="connected"]:before{background:#67c995;box-shadow:0 0 7px rgba(103,201,149,.55)}
-        #dcsp-db-inline[data-state="disconnected"]:before{background:#e5b45f}
-        #dcsp-db-inline[data-state="failed"]:before{background:#e47d86;box-shadow:0 0 7px rgba(228,125,134,.5)}
+        #dcsp-db-inline[data-state="disconnected"]:before{background:#ff5964;box-shadow:0 0 9px rgba(255,70,82,.85)}
+        #dcsp-db-inline[data-state="failed"]:before{background:#ff5964;box-shadow:0 0 9px rgba(255,70,82,.85)}
+        .dcsp-db-inline-wrap:has(#dcsp-db-inline[data-state="disconnected"]),.dcsp-db-inline-wrap:has(#dcsp-db-inline[data-state="failed"]){background:#3a171c;border-bottom-color:#a93642;box-shadow:inset 4px 0 0 #ff5964}
+        #dcsp-db-inline[data-state="disconnected"],#dcsp-db-inline[data-state="failed"]{color:#ff9aa2;font-weight:800;text-shadow:0 0 10px rgba(255,70,82,.18)}
+        .dcsp-db-inline-wrap:has(#dcsp-db-inline[data-state="disconnected"]) #dcsp-db-reconnect,.dcsp-db-inline-wrap:has(#dcsp-db-inline[data-state="failed"]) #dcsp-db-reconnect{border-color:#d94b58;background:#8f2631;color:#fff;font-weight:750}
+        .dcsp-db-inline-wrap:has(#dcsp-db-inline[data-state="disconnected"]) #dcsp-db-reconnect:hover,.dcsp-db-inline-wrap:has(#dcsp-db-inline[data-state="failed"]) #dcsp-db-reconnect:hover{background:#b83240}
         #dcsp-db-inline[data-state="checking"]:before{background:#8da6e8}
         #dcsp-db-reconnect{flex-shrink:0;border:1px solid var(--dcsp-line);border-radius:6px;background:#292c34;color:#e7e9ef;padding:5px 9px;font-size:10px;font-weight:600;cursor:pointer}
         #dcsp-db-reconnect:hover{background:#363a45;border-color:#626a7a}
@@ -333,11 +332,6 @@
     const status = document.createElement('div');
     status.id = 'dcsp-status'; status.textContent = 'super_discord is running · v' + VERSION;
     document.body.appendChild(status);
-    const databaseStatus = document.createElement('div');
-    databaseStatus.id = 'dcsp-db-status';
-    databaseStatus.dataset.state = 'checking';
-    databaseStatus.textContent = 'LOCAL DB: CHECKING…';
-    document.body.appendChild(databaseStatus);
     monitorDatabasePermission();
     setInterval(monitorDatabasePermission, 5000);
 
