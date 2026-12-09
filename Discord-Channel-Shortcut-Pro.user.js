@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version 1.7.6
+// @version 1.7.7
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.7.6';
+    const VERSION = '1.7.7';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -272,6 +272,12 @@
         .dcsp-item.dcsp-colored .dcsp-action{background:rgba(0,0,0,.18);border-color:rgba(255,255,255,.24);color:#fff}
         .dcsp-item.dcsp-colored:hover{background:color-mix(in srgb,var(--dcsp-card-color) 78%,#202127)}
         .dcsp-item.dcsp-colored.dcsp-current{box-shadow:inset 0 0 0 2px rgba(255,255,255,.38);border-color:rgba(255,255,255,.72)}
+        .dcsp-item.dcsp-tickety-mentioned{background:rgba(220,132,35,.22);border-color:rgba(220,132,35,.48)}
+        .dcsp-item.dcsp-tickety-mentioned:hover{background:rgba(220,132,35,.29)}
+        .dcsp-item.dcsp-tickety-activity{background:rgba(75,139,203,.22);border-color:rgba(75,139,203,.48)}
+        .dcsp-item.dcsp-tickety-activity:hover{background:rgba(75,139,203,.29)}
+        .dcsp-item.dcsp-tickety-upload{background:rgba(220,132,35,.22);border-color:rgba(220,132,35,.48)}
+        .dcsp-item.dcsp-tickety-upload:hover{background:rgba(220,132,35,.29)}
         .dcsp-upload-badge{display:inline-flex;align-items:center;gap:4px;margin-left:7px;padding:2px 6px;border:1px solid rgba(235,155,65,.42);border-radius:5px;background:rgba(220,132,35,.17);color:#ffc078;font-size:9px;font-weight:750;letter-spacing:.035em;vertical-align:1px}
         .dcsp-upload-meta{margin-top:4px;color:#ffc078;font-size:10px}
         .dcsp-context-menu .dcsp-color-option{display:flex;align-items:center;gap:9px}
@@ -694,6 +700,11 @@
             const item=document.createElement('div');item.className='dcsp-item';item.draggable=mode==='manual';item.dataset.id=entry.id;
             if(activeRoute && entry.guild===activeRoute.guild && entry.id===activeRoute.id) item.classList.add('dcsp-current');
             if(tab==='channels' && entry.cardColor){item.classList.add('dcsp-colored');item.style.setProperty('--dcsp-card-color',entry.cardColor);}
+            if(tab==='tickety'){
+                if(entry.mentioned) item.classList.add('dcsp-tickety-mentioned');
+                else if(entry.unread || entry.activity) item.classList.add('dcsp-tickety-activity');
+                else if(entry.uploadActivity) item.classList.add('dcsp-tickety-upload');
+            }
             const grip=document.createElement('span');grip.className='dcsp-grip';grip.textContent='⠿';grip.title='Drag to reorder (Manual order)';
             const wrap=document.createElement('div');wrap.className='dcsp-name-wrap';
             const name=document.createElement('div');name.className='dcsp-name';name.textContent=entry.name;name.title=entry.name;
@@ -904,12 +915,19 @@
                 }
             }
         }
-        if (changed) { save(); if (panel.classList.contains('open')) renderAll(); }
+        if (changed) {
+            save();
+            updateNotificationIndicators();
+            if (panel.classList.contains('open')) renderAll();
+        }
     }
     let unreadScanQueued = false;
     const unreadObserver = new MutationObserver(() => { if (unreadScanQueued) return; unreadScanQueued = true; requestAnimationFrame(() => { unreadScanQueued = false; scanDiscordUnreadState(); }); });
     unreadObserver.observe(document.body, {subtree:true, childList:true, attributes:true, attributeFilter:['aria-label','class','title']});
     scanDiscordUnreadState();
+    // Poll Discord's rendered sidebar as a fallback for class/aria changes that bypass observers.
+    // This covers saved entries currently present in Discord's sidebar DOM, not unloaded channels.
+    setInterval(scanDiscordUnreadState, 2000);
     window.addEventListener('popstate', () => { scanDiscordUnreadState(); queueMessageActivityScan(); });
 
     let pendingTicketClose = null;
