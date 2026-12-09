@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.3.3
+// @version      1.3.4
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -14,7 +14,7 @@
 
 (function () {
     'use strict';
-    const VERSION = '1.3.3';
+    const VERSION = '1.3.4';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -242,7 +242,7 @@
         let changed = false;
         const selector = '[aria-label*="unread" i],[aria-label*="new message" i],[class*="unread" i],[class*="Unread" i],[class*="mention" i]';
         for (const anchor of document.querySelectorAll('a[href*="/channels/"]')) {
-            let match; try { match = new URL(anchor.href, location.origin).pathname.match(/^\\/channels\\/(\\d+)\\/(\\d+)(?:\\/|$)/); } catch {}
+            let match; try { match = new URL(anchor.href, location.origin).pathname.match(/^\/channels\/(\d+)\/(\d+)(?:\/|$)/); } catch {}
             if (!match) continue;
             const saved = data.tickety.find(item => item.guild === match[1] && item.id === match[2]);
             if (!saved || saved.unread) continue;
