@@ -1,12 +1,13 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.6.0
+// @version      1.6.1
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
 // @match        https://canary.discord.com/*
 // @grant        GM_addStyle
+// @grant        unsafeWindow
 // @run-at       document-idle
 // @updateURL    https://raw.githubusercontent.com/doreso999-crypto/super_discord/main/Discord-Channel-Shortcut-Pro.user.js
 // @downloadURL  https://raw.githubusercontent.com/doreso999-crypto/super_discord/main/Discord-Channel-Shortcut-Pro.user.js
@@ -15,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.6.0';
+    const VERSION = '1.6.1';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -297,7 +298,8 @@
     const localDbButton = root.querySelector('#dcsp-local-db');
     localDbButton.addEventListener('click', async () => {
         try {
-            if (!('showSaveFilePicker' in window)) throw new Error('This browser does not support direct local-file access. Use Microsoft Edge or Chrome.');
+            const pageWindow = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+            if (typeof pageWindow.showSaveFilePicker !== 'function') throw new Error('This browser does not support direct local-file access. Use Microsoft Edge or Chrome.');
             let handle = localFileHandle;
             if (handle) {
                 const permission = await handle.requestPermission({mode:'readwrite'});
@@ -322,10 +324,10 @@
                     return;
                 }
             }
-            handle = await window.showSaveFilePicker({
+            handle = await Reflect.apply(pageWindow.showSaveFilePicker,pageWindow,[{
                 suggestedName:'super-discord-database.json',
                 types:[{description:'Super Discord database',accept:{'application/json':['.json']}}]
-            });
+            }]);
             const file = await handle.getFile();
             if (file.size) {
                 let parsed = null;
