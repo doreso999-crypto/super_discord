@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.7.1
+// @version      1.7.2
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.7.1';
+    const VERSION = '1.7.2';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -268,6 +268,8 @@
         .dcsp-item.dcsp-colored{background:color-mix(in srgb,var(--dcsp-card-color) 19%,#2b2b2b);border-color:color-mix(in srgb,var(--dcsp-card-color) 58%,#373737)}
         .dcsp-item.dcsp-colored:hover{background:color-mix(in srgb,var(--dcsp-card-color) 26%,#323232)}
         .dcsp-item.dcsp-colored.dcsp-current{box-shadow:inset 2px 0 0 var(--dcsp-card-color);border-color:var(--dcsp-card-color)}
+        .dcsp-upload-badge{display:inline-flex;align-items:center;gap:4px;margin-left:7px;padding:2px 6px;border:1px solid rgba(90,174,222,.38);border-radius:5px;background:rgba(52,139,190,.16);color:#8ed3f4;font-size:9px;font-weight:750;letter-spacing:.035em;vertical-align:1px}
+        .dcsp-upload-meta{margin-top:4px;color:#8ed3f4;font-size:10px}
         .dcsp-context-menu .dcsp-color-option{display:flex;align-items:center;gap:9px}
         .dcsp-color-swatch{width:13px;height:13px;border-radius:4px;border:1px solid rgba(255,255,255,.3);flex-shrink:0}
         .dcsp-item.dragging{opacity:.35;transform:scale(.99)}
@@ -681,6 +683,7 @@
             const staleTickety = tab === 'tickety' && entry.lastVisitedAt && (Date.now() - entry.lastVisitedAt >= 6 * 86400000);
             if(staleTickety) name.classList.add('dcsp-stale');
             if(entry.mentioned || entry.activity || entry.unread){const badge=document.createElement('span');badge.className='dcsp-unread'+(entry.mentioned?'':' dcsp-new-activity');badge.textContent=entry.mentioned?'MENTION':'NEW ACTIVITY';name.appendChild(badge);}
+            if(tab==='tickety' && entry.uploadActivity){const uploadBadge=document.createElement('span');uploadBadge.className='dcsp-upload-badge';uploadBadge.textContent='FILE UPLOADED';name.appendChild(uploadBadge);}
             const meta=document.createElement('div');meta.className='dcsp-meta';
             const created=entry.createdAt ? 'Created: '+dateLabel(entry.createdAt)+' ('+relativeAge(entry.createdAt)+')' : 'Created: unavailable';
             const details = tab === 'channels'
@@ -691,6 +694,7 @@
                 : details+(entry.mentioned?'  ·  You were mentioned':'')+(entry.activity?'  ·  New message activity detected':'')+(entry.unread?'  ·  Unread activity detected':'');
             meta.hidden = tab === 'channels' && !entry.activity && !entry.unread && !entry.mentioned;
             if(staleTickety){const warning=document.createElement('div');warning.className='dcsp-stale-warning';warning.textContent='Not visited for 6+ days — this ticket may close soon.';meta.appendChild(warning);}
+            if(tab==='tickety' && entry.uploadActivity){const uploadMeta=document.createElement('div');uploadMeta.className='dcsp-upload-meta';uploadMeta.textContent='New attachment detected'+(entry.uploadCount>1?' · '+entry.uploadCount+' files':'');meta.appendChild(uploadMeta);}
             wrap.append(name,meta);
             const actions=document.createElement('div');actions.className='dcsp-actions';
             const more=document.createElement('button');more.type='button';more.className='dcsp-action dcsp-more';more.textContent='⋯';more.title='More options';more.setAttribute('aria-label','More options');
@@ -740,6 +744,64 @@
         }
         return null;
     }
+    // Detect newly rendered attachments/media in the currently open saved Tickety.
+    const attachmentSelector = [
+        'a[href*="cdn.discordapp.com/attachments/"]',
+        'a[href*="media.discordapp.net/attachments/"]',
+        'a[href*="cdn.discordapp.com/ephemeral-attachments/"]',
+        '[class*="attachment"] a[href]',
+        'video[src],video source[src],audio[src],audio source[src]'
+    ].join(',');
+    const attachmentExtensions = /\.(?:pdf|png|jpe?g|gif|webp|bmp|svg|tiff?|avif|heic|mp4|mov|webm|mkv|mp3|wav|ogg|m4a|flac|docx?|xlsx?|pptx?|csv|txt|rtf|zip|rar|7z|gz|tar|json|xml)(?:$|[?#])/i;
+    function visibleAttachmentKeys() {
+        const found = new Set();
+        for (const node of document.querySelectorAll(attachmentSelector)) {
+            const url = node.getAttribute('href') || node.getAttribute('src') || '';
+            const name = node.getAttribute('download') || node.getAttribute('aria-label') || node.textContent || '';
+            const parentText = node.closest('[class*="attachment"],[class*="embed"]')?.textContent || '';
+            const key = url || (name + '|' + parentText).trim();
+            const discordAttachment = /(?:cdn\.discordapp\.com\/attachments|media\.discordapp\.net\/attachments|cdn\.discordapp\.com\/ephemeral-attachments)/i.test(url);
+            const mediaElement = /^(VIDEO|AUDIO)$/i.test(node.tagName);
+            if (key && (attachmentExtensions.test(url) || attachmentExtensions.test(name+' '+parentText) || discordAttachment || mediaElement)) found.add(key);
+        }
+        return found;
+    }
+    let attachmentRouteKey = null;
+    let attachmentBaseline = new Set();
+    let uploadScanQueued = false;
+    function scanTicketUploads() {
+        const route = currentRoute();
+        if (!route) { attachmentRouteKey = null; attachmentBaseline = new Set(); return; }
+        const routeKey = route.guild + ':' + route.id;
+        const current = visibleAttachmentKeys();
+        const entries = data.tickety.filter(item => item.guild === route.guild && item.id === route.id);
+        if (attachmentRouteKey !== routeKey) {
+            attachmentRouteKey = routeKey;
+            attachmentBaseline = current;
+            return;
+        }
+        const fresh = [...current].filter(key => !attachmentBaseline.has(key));
+        attachmentBaseline = current;
+        if (!fresh.length || !entries.length) return;
+        const now = Date.now();
+        for (const entry of entries) {
+            entry.uploadActivity = true;
+            entry.uploadDetectedAt = now;
+            entry.uploadCount = (entry.uploadCount || 0) + fresh.length;
+            entry.uploadKeys = [...new Set([...(entry.uploadKeys || []), ...fresh])].slice(-30);
+        }
+        save();
+        if (panel.classList.contains('open')) render('tickety');
+    }
+    function queueTicketUploadScan() {
+        if (uploadScanQueued) return;
+        uploadScanQueued = true;
+        requestAnimationFrame(() => { uploadScanQueued = false; scanTicketUploads(); });
+    }
+    const uploadObserver = new MutationObserver(queueTicketUploadScan);
+    uploadObserver.observe(document.body, {subtree:true, childList:true, attributes:true, attributeFilter:['href','src','download','aria-label']});
+    scanTicketUploads();
+
     function scanMessageActivity() {
         const route = currentRoute();
         if (!route) { messageRouteKey = null; return; }
@@ -928,7 +990,7 @@
         }
     }, true);
     function navigate(entry,tab) {
-        entry.lastVisitedAt=Date.now();entry.activity=false;entry.activityClearedAt=Date.now();entry.unread=false;entry.mentioned=false;entry.unreadClearedAt=Date.now();save();
+        entry.lastVisitedAt=Date.now();if(tab==='tickety'){entry.uploadActivity=false;entry.uploadClearedAt=Date.now();}entry.activity=false;entry.activityClearedAt=Date.now();entry.unread=false;entry.mentioned=false;entry.unreadClearedAt=Date.now();save();
         collapse();
         const path='/channels/'+entry.guild+'/'+entry.id;
         if(location.pathname!==path){history.pushState(history.state,'',path);window.dispatchEvent(new PopStateEvent('popstate',{state:history.state}));}
