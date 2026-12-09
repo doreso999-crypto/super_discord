@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.7.3
+// @version      1.7.4
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.7.3';
+    const VERSION = '1.7.4';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -272,8 +272,8 @@
         .dcsp-item.dcsp-colored .dcsp-action{background:rgba(0,0,0,.18);border-color:rgba(255,255,255,.24);color:#fff}
         .dcsp-item.dcsp-colored:hover{background:color-mix(in srgb,var(--dcsp-card-color) 78%,#202127)}
         .dcsp-item.dcsp-colored.dcsp-current{box-shadow:inset 0 0 0 2px rgba(255,255,255,.38);border-color:rgba(255,255,255,.72)}
-        .dcsp-upload-badge{display:inline-flex;align-items:center;gap:4px;margin-left:7px;padding:2px 6px;border:1px solid rgba(90,174,222,.38);border-radius:5px;background:rgba(52,139,190,.16);color:#8ed3f4;font-size:9px;font-weight:750;letter-spacing:.035em;vertical-align:1px}
-        .dcsp-upload-meta{margin-top:4px;color:#8ed3f4;font-size:10px}
+        .dcsp-upload-badge{display:inline-flex;align-items:center;gap:4px;margin-left:7px;padding:2px 6px;border:1px solid rgba(235,155,65,.42);border-radius:5px;background:rgba(220,132,35,.17);color:#ffc078;font-size:9px;font-weight:750;letter-spacing:.035em;vertical-align:1px}
+        .dcsp-upload-meta{margin-top:4px;color:#ffc078;font-size:10px}
         .dcsp-context-menu .dcsp-color-option{display:flex;align-items:center;gap:9px}
         .dcsp-color-swatch{width:13px;height:13px;border-radius:4px;border:1px solid rgba(255,255,255,.3);flex-shrink:0}
         .dcsp-item.dragging{opacity:.35;transform:scale(.99)}
@@ -289,7 +289,7 @@
         .dcsp-action:hover{background:#393e4a;border-color:#555c6d;color:#fff}
         .dcsp-remove{color:var(--dcsp-danger)}
         .dcsp-unread{display:inline-flex;align-items:center;gap:5px;margin-left:8px;padding:3px 7px;border-radius:5px;background:rgba(203,75,88,.17);color:#f09aa2;font-size:9px;font-weight:700;letter-spacing:.045em;vertical-align:middle}
-        .dcsp-unread:before{content:'';width:5px;height:5px;border-radius:50%;background:#e77c87}.dcsp-unread.dcsp-new-activity{background:rgba(75,139,203,.17);color:#91c5f3}.dcsp-unread.dcsp-new-activity:before{background:#72b5f0}
+        .dcsp-unread:before{content:'';width:5px;height:5px;border-radius:50%;background:#e77c87}.dcsp-unread.dcsp-new-activity{background:rgba(75,139,203,.17);color:#91c5f3}.dcsp-unread.dcsp-new-activity:before{background:#72b5f0}.dcsp-unread:not(.dcsp-new-activity){background:rgba(220,132,35,.17);color:#ffc078}.dcsp-unread:not(.dcsp-new-activity):before{background:#e99a3e}
         .dcsp-context-menu{position:fixed;z-index:2147483646;min-width:170px;padding:5px;background:#242730;border:1px solid var(--dcsp-line);border-radius:9px;box-shadow:0 12px 34px rgba(0,0,0,.42);box-sizing:border-box;animation:dcsp-menu-in .13s ease both}
         .dcsp-context-menu:before{content:'';position:absolute;top:var(--dcsp-arrow-y,20px);width:0;height:0;border-top:8px solid transparent;border-bottom:8px solid transparent}
         .dcsp-context-menu[data-side='right']:before{left:-9px;border-right:9px solid var(--dcsp-line)}
