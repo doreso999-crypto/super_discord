@@ -384,16 +384,19 @@
     loadDatabaseButton.addEventListener('click', async () => {
         try {
             if (typeof pageWindow.showOpenFilePicker !== 'function') throw new Error('This browser does not support the file picker API. Use Microsoft Edge or Chrome.');
-            const handles = await Reflect.apply(pageWindow.showOpenFilePicker,pageWindow,[{multiple:false,types:[{description:'Super Discord database',accept:{'application/json':['.json']}}]}]);
+            const handles = await Reflect.apply(pageWindow.showOpenFilePicker,pageWindow,[{multiple:false,mode:'readwrite',types:[{description:'Super Discord database',accept:{'application/json':['.json']}}]}]);
             const handle = handles[0];
             const file = await handle.getFile();
             const parsed = JSON.parse(await file.text());
             const imported = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
             if (!validDatabase(imported)) throw new Error('The selected file is not a valid Super Discord database.');
-            if (!confirm('Load this database and replace the current in-browser data?')) return;
+            if (!confirm('Load this database and replace the current in-browser data? The selected file will also become the automatic save location.')) return;
+            localFileHandle = handle;
+            await storeFileHandle(handle);
             applyImportedDatabase(imported);
-            statusMessage('Database loaded from selected file');
-            setDatabaseStatus('disconnected','loaded into browser · choose a save location');
+            await writeExternalDatabase();
+            localDbButton.textContent = 'Local DB Connected';
+            statusMessage('Database loaded and connected for automatic saving');
         } catch (error) {
             if (error?.name === 'AbortError') return;
             console.error('[super_discord] database load failed:',error);
