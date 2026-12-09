@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version 1.7.9
+// @version 1.8.0
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.7.9';
+    const VERSION = '1.8.0';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -718,9 +718,9 @@
             if(activeRoute && entry.guild===activeRoute.guild && entry.id===activeRoute.id) item.classList.add('dcsp-current');
             if(tab==='channels' && entry.cardColor){item.classList.add('dcsp-colored');item.style.setProperty('--dcsp-card-color',entry.cardColor);}
             if(tab==='tickety'){
-                if(entry.mentioned) item.classList.add('dcsp-tickety-mentioned');
+                if(entry.uploadActivity && entry.unread) item.classList.add('dcsp-tickety-upload');
+                else if(entry.mentioned) item.classList.add('dcsp-tickety-mentioned');
                 else if(entry.unread || entry.activity) item.classList.add('dcsp-tickety-activity');
-                else if(entry.uploadActivity && entry.unread) item.classList.add('dcsp-tickety-upload');
             }
             const grip=document.createElement('span');grip.className='dcsp-grip';grip.textContent='⠿';grip.title='Drag to reorder (Manual order)';
             const wrap=document.createElement('div');wrap.className='dcsp-name-wrap';
@@ -794,8 +794,10 @@
         'a[href*="cdn.discordapp.com/attachments/"]',
         'a[href*="media.discordapp.net/attachments/"]',
         'a[href*="cdn.discordapp.com/ephemeral-attachments/"]',
-        '[class*="attachment"] a[href]',
-        'video[src],video source[src],audio[src],audio source[src]'
+        'a[href*="/attachments/"]',
+        'img[src*="/attachments/"],img[src*="media.discordapp.net/"]',
+        'video[src],video source[src],audio[src],audio source[src]',
+        '[class*="attachment"] img[src],[class*="media"] img[src]'
     ].join(',');
     const attachmentExtensions = /\.(?:pdf|png|jpe?g|gif|webp|bmp|svg|tiff?|avif|heic|mp4|mov|webm|mkv|mp3|wav|ogg|m4a|flac|docx?|xlsx?|pptx?|csv|txt|rtf|zip|rar|7z|gz|tar|json|xml)(?:$|[?#])/i;
     function visibleAttachmentKeys() {
@@ -836,6 +838,8 @@
             if (!unseen.length) continue;
             detectedAnyNew = true;
             entry.uploadActivity = true;
+            entry.unread = true;
+            entry.unreadDetectedAt = now;
             entry.uploadDetectedAt = now;
             entry.uploadCount = (entry.uploadCount || 0) + unseen.length;
             entry.uploadKeys = [...new Set([...(entry.uploadKeys || []), ...unseen])].slice(-100);
@@ -872,6 +876,8 @@
             for (const entry of entries) {
                 if (entry.lastMessageId && entry.lastMessageId !== latestId) {
                     entry.activity = true;
+                    entry.unread = true;
+                    entry.unreadDetectedAt = Date.now();
                     entry.activityDetectedAt = Date.now();
                     entry.lastMessageId = latestId;
                     changed = true;
@@ -925,19 +931,6 @@
                 if ((mentioned || unread) && !entry.unread) {
                     entry.unread = true;
                     entry.unreadDetectedAt = Date.now();
-                    changed = true;
-                }
-            }
-        }
-        const active = currentRoute();
-        if (active) {
-            for (const entry of entries) {
-                if (entry.guild === active.guild && entry.id === active.id && (entry.unread || entry.mentioned || entry.uploadActivity)) {
-                    entry.unread = false;
-                    entry.mentioned = false;
-                    entry.uploadActivity = false;
-                    entry.unreadClearedAt = Date.now();
-                    entry.uploadClearedAt = Date.now();
                     changed = true;
                 }
             }
