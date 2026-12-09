@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.4.9
+// @version      1.5.0
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -15,7 +15,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.4.9';
+    const VERSION = '1.5.0';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -102,7 +102,7 @@
         .dcsp-remove{color:#ed7779}
         .dcsp-unread{display:inline-flex;align-items:center;gap:5px;margin-left:8px;padding:3px 7px;border-radius:10px;background:#b8323c;color:#fff;font-size:10px;font-weight:700;letter-spacing:.03em;vertical-align:middle}
         .dcsp-unread:before{content:'';width:6px;height:6px;border-radius:50%;background:#fff}
-        .dcsp-context-menu{position:fixed;z-index:2147483646;min-width:170px;padding:5px;background:#18191c;border:1px solid #41434a;border-radius:8px;box-shadow:0 8px 24px #0009}
+        .dcsp-context-menu{position:fixed;z-index:2147483646;min-width:170px;padding:5px;background:#18191c;border:1px solid #41434a;border-radius:8px;box-shadow:0 8px 24px #0009;box-sizing:border-box}.dcsp-context-menu:before{content:'';position:absolute;top:var(--dcsp-arrow-y,20px);width:0;height:0;border-top:8px solid transparent;border-bottom:8px solid transparent}.dcsp-context-menu[data-side='right']:before{left:-9px;border-right:9px solid #41434a}.dcsp-context-menu[data-side='left']:before{right:-9px;border-left:9px solid #41434a}
         .dcsp-context-menu button{display:block;width:100%;padding:9px 11px;border:0;border-radius:5px;background:transparent;color:#f2f3f5;text-align:left;font:13px Arial,sans-serif;cursor:pointer}
         .dcsp-context-menu button:hover{background:#404249}
 
@@ -242,11 +242,9 @@
         const words=String(name).toLowerCase().split(/\s+/).map(normalize);
         return words.some(w=>w.includes(q)||editDistance(w,q)<=Math.max(1,Math.floor(q.length*.28)));
     }
-    function openShortcutMenu(entry, tab, x, y) {
+    function openShortcutMenu(entry, tab, anchor) {
         document.querySelectorAll('.dcsp-context-menu').forEach(menu=>menu.remove());
         const menu=document.createElement('div');menu.className='dcsp-context-menu';
-        menu.style.left=Math.max(8,Math.min(x,window.innerWidth-190))+'px';
-        menu.style.top=Math.max(8,Math.min(y,window.innerHeight-150))+'px';
         const addOption=(label,handler,extra='')=>{
             const button=document.createElement('button');button.type='button';button.textContent=label;
             if(extra)button.classList.add(extra);
@@ -283,6 +281,17 @@
             },'dcsp-remove');
         }
         document.body.appendChild(menu);
+        const anchorRect=anchor.getBoundingClientRect();
+        const menuRect=menu.getBoundingClientRect();
+        const gap=10, margin=8;
+        const placeRight=anchorRect.right+gap+menuRect.width<=window.innerWidth-margin || anchorRect.left-menuRect.width-gap<margin;
+        const side=placeRight?'right':'left';
+        const left=placeRight?anchorRect.right+gap:anchorRect.left-menuRect.width-gap;
+        const top=Math.max(margin,Math.min(anchorRect.top+anchorRect.height/2-menuRect.height/2,window.innerHeight-menuRect.height-margin));
+        menu.dataset.side=side;
+        menu.style.left=Math.max(margin,Math.min(left,window.innerWidth-menuRect.width-margin))+'px';
+        menu.style.top=top+'px';
+        menu.style.setProperty('--dcsp-arrow-y',Math.max(10,Math.min(anchorRect.top+anchorRect.height/2-top-8,menuRect.height-26))+'px');
         const cleanup=()=>{document.removeEventListener('pointerdown',dismiss,true);document.removeEventListener('keydown',escape,true);};
         const dismiss=event=>{if(!menu.contains(event.target)){menu.remove();cleanup();}};
         const escape=event=>{if(event.key==='Escape'){menu.remove();cleanup();}};
@@ -306,9 +315,9 @@
             meta.textContent='Closed: '+dateLabel(entry.closedAt)+' ('+relativeAge(entry.closedAt)+') · From: '+(entry.sourceTab==='tickety'?'Tickety':'Channels');
             wrap.append(name,meta);
             const actions=document.createElement('div');actions.className='dcsp-actions';
-            const more=document.createElement('button');more.type='button';more.className='dcsp-action';more.textContent='⋯';more.title='More options';more.setAttribute('aria-label','More options');
-            more.addEventListener('click',event=>{event.stopPropagation();const rect=more.getBoundingClientRect();openShortcutMenu(entry,'history',rect.right,rect.bottom+4);});
-            more.addEventListener('contextmenu',event=>{event.preventDefault();event.stopPropagation();openShortcutMenu(entry,'history',event.clientX,event.clientY);});
+            const more=document.createElement('button');more.type='button';more.className='dcsp-action dcsp-more';more.textContent='⋯';more.title='More options';more.setAttribute('aria-label','More options');
+            more.addEventListener('click',event=>{event.stopPropagation();openShortcutMenu(entry,'history',more);});
+            more.addEventListener('contextmenu',event=>{event.preventDefault();event.stopPropagation();openShortcutMenu(entry,'history',more);});
             actions.appendChild(more);item.append(wrap,actions);
             item.addEventListener('click',()=>navigate(entry,'history'));
             item.addEventListener('contextmenu',event=>{event.preventDefault();event.stopPropagation();openShortcutMenu(entry,'history',event.clientX,event.clientY);});
@@ -348,8 +357,8 @@
             wrap.append(name,meta);
             const actions=document.createElement('div');actions.className='dcsp-actions';
             const more=document.createElement('button');more.type='button';more.className='dcsp-action';more.textContent='⋯';more.title='More options';more.setAttribute('aria-label','More options');
-            more.addEventListener('click',event=>{event.stopPropagation();const rect=more.getBoundingClientRect();openShortcutMenu(entry,tab,rect.right,rect.bottom+4);});
-            more.addEventListener('contextmenu',event=>{event.preventDefault();event.stopPropagation();openShortcutMenu(entry,tab,event.clientX,event.clientY);});
+            more.addEventListener('click',event=>{event.stopPropagation();openShortcutMenu(entry,tab,more);});
+            more.addEventListener('contextmenu',event=>{event.preventDefault();event.stopPropagation();openShortcutMenu(entry,tab,more);});
             actions.appendChild(more);item.append(grip,wrap,actions);
             item.addEventListener('click',()=>navigate(entry,tab));
             item.addEventListener('contextmenu',event=>{event.preventDefault();event.stopPropagation();openShortcutMenu(entry,tab,event.clientX,event.clientY);});
