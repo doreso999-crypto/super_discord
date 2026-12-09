@@ -210,7 +210,7 @@
             const action=(label,title,handler,extra='')=>{const b=document.createElement('button');b.className='dcsp-action '+extra;b.textContent=label;b.title=title;b.addEventListener('click',e=>{e.stopPropagation();handler();});actions.appendChild(b);};
             action('Copy link','Copy channel or thread link',()=>{const url=location.origin+'/channels/'+entry.guild+'/'+entry.id;navigator.clipboard?.writeText(url).then(()=>{status.textContent='Link copied · v'+VERSION;setTimeout(()=>status.textContent='super_discord is running · v'+VERSION,1500);}).catch(()=>prompt('Copy this link:',url));});
             action('Rename','Rename shortcut',()=>{const value=prompt('Enter a new shortcut name:',entry.name);if(value===null)return;const clean=value.trim();if(!clean){alert('Name cannot be empty.');return;}entry.name=clean;save();render(tab);});
-            action('×','Remove shortcut',()=>{data[tab]=data[tab].filter(x=>x.id!==entry.id);save();render(tab);},'dcsp-remove');
+            action('×','Remove shortcut',()=>{const confirmed=confirm('Delete the shortcut “'+entry.name+'” from '+(tab==='tickety'?'Tickety':'Channels')+'?');if(!confirmed)return;data[tab]=data[tab].filter(x=>x.id!==entry.id);save();render(tab);},'dcsp-remove');
             item.append(grip,wrap,actions);
             item.addEventListener('click',()=>navigate(entry,tab));
             if(mode==='manual'){
