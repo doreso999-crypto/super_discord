@@ -65,7 +65,7 @@
     async function writeExternalDatabase() {
         if (!localFileHandle) return;
         const snapshot = JSON.stringify(databasePayload(),null,2);
-        fileWriteQueue = fileWriteQueue.then(async () => {
+        fileWriteQueue = fileWriteQueue.catch(() => {}).then(async () => {
             const writable = await localFileHandle.createWritable();
             await writable.write(snapshot);
             await writable.close();
@@ -303,9 +303,15 @@
                     const file = await handle.getFile();
                     const parsed = file.size ? JSON.parse(await file.text()) : null;
                     const imported = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
-                    if (validDatabase(imported) && confirm('Load the saved local database and replace the current in-browser data?')) {
-                        data = {...imported,channels:imported.channels,tickety:imported.tickety,history:Array.isArray(imported.history)?imported.history:[],position:imported.position || data.position};
-                        applyPosition(); renderAll();
+                    if (validDatabase(imported)) {
+                        if (confirm('Load the saved local database and replace the current in-browser data?')) {
+                            data = {...imported,channels:imported.channels,tickety:imported.tickety,history:Array.isArray(imported.history)?imported.history:[],position:imported.position || data.position};
+                            applyPosition(); renderAll();
+                        } else if (!confirm('Keep the current in-browser data and overwrite the saved local file with it?')) {
+                            return;
+                        }
+                    } else if (file.size && !confirm('The saved local file is not a valid Super Discord database. Overwrite it with the current database?')) {
+                        return;
                     }
                     await storeFileHandle(handle);
                     await writeExternalDatabase();
