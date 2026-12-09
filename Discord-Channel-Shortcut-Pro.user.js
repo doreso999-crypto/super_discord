@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.4.1
+// @version      1.4.2
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -15,7 +15,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.4.1';
+    const VERSION = '1.4.2';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -218,7 +218,7 @@
             const grip=document.createElement('span');grip.className='dcsp-grip';grip.textContent='⠿';grip.title='Drag to reorder (Manual order)';
             const wrap=document.createElement('div');wrap.className='dcsp-name-wrap';
             const name=document.createElement('div');name.className='dcsp-name';name.textContent=entry.name;name.title=entry.name;
-            const staleTickety = tab === 'tickety' && entry.lastVisitedAt && (Date.now() - entry.lastVisitedAt >= 6 * 86400000);
+            const staleTickety = tab === 'tickety' && entry.lastVisitedAt && (Date.now() - entry.lastVisitedAt >= 60 * 1000);
             if(staleTickety) name.classList.add('dcsp-stale');
             if(entry.activity || (tab==='tickety' && entry.unread)){const badge=document.createElement('span');badge.className='dcsp-unread';badge.textContent='NEW ACTIVITY';name.appendChild(badge);}
             const meta=document.createElement('div');meta.className='dcsp-meta';
@@ -230,7 +230,7 @@
                 ? (entry.activity ? 'New message activity detected' : '')
                 : details+(entry.activity?'  ·  New message activity detected':'')+(entry.unread?'  ·  Unread activity detected':'');
             meta.hidden = tab === 'channels' && !entry.activity;
-            if(staleTickety){const warning=document.createElement('div');warning.className='dcsp-stale-warning';warning.textContent='Inactive for 6+ days — this ticket may close soon.';meta.appendChild(warning);}
+            if(staleTickety){const warning=document.createElement('div');warning.className='dcsp-stale-warning';warning.textContent='Inactive for 1+ minute — this ticket may close soon.';meta.appendChild(warning);}
             wrap.append(name,meta);
             const actions=document.createElement('div');actions.className='dcsp-actions';
             const action=(label,title,handler,extra='')=>{const b=document.createElement('button');b.className='dcsp-action '+extra;b.textContent=label;b.title=title;b.addEventListener('click',e=>{e.stopPropagation();handler();});actions.appendChild(b);};
