@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version 1.8.2
+// @version 1.8.3
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.8.2';
+    const VERSION = '1.8.3';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -801,7 +801,7 @@
     ].join(',');
     const attachmentExtensions = /\.(?:pdf|png|jpe?g|gif|webp|bmp|svg|tiff?|avif|heic|mp4|mov|webm|mkv|mp3|wav|ogg|m4a|flac|docx?|xlsx?|pptx?|csv|txt|rtf|zip|rar|7z|gz|tar|json|xml)(?:$|[?#])/i;
     function visibleAttachmentKeys() {
-        const found = new Set();
+        const found = new Map();
         for (const node of document.querySelectorAll(attachmentSelector)) {
             const url = node.getAttribute('href') || node.getAttribute('src') || '';
             const name = node.getAttribute('download') || node.getAttribute('aria-label') || node.textContent || '';
@@ -809,32 +809,41 @@
             const key = url ? url.split(/[?#]/)[0] : (name + '|' + parentText).trim();
             const discordAttachment = /(?:cdn\.discordapp\.com\/attachments|media\.discordapp\.net\/attachments|cdn\.discordapp\.com\/ephemeral-attachments)/i.test(url);
             const mediaElement = /^(VIDEO|AUDIO)$/i.test(node.tagName);
-            if (key && (attachmentExtensions.test(url) || attachmentExtensions.test(name+' '+parentText) || discordAttachment || mediaElement)) found.add(key);
+            if (!key || !(attachmentExtensions.test(url) || attachmentExtensions.test(name+' '+parentText) || discordAttachment || mediaElement)) continue;
+            // Attach media to its message so late-loaded historical media is ignored.
+            const message = node.closest('[data-list-item-id^="chat-messages-"],[id^="chat-messages-"]');
+            const rawMessageId = (message?.getAttribute('data-list-item-id') || message?.id || '').match(/chat-messages-(\d+)/)?.[1];
+            if (rawMessageId) found.set(key, rawMessageId);
         }
         return found;
     }
     let attachmentRouteKey = null;
     let attachmentBaseline = new Set();
+    let attachmentBaselineMessageId = null;
     let uploadScanQueued = false;
     function scanTicketUploads() {
         const route = currentRoute();
-        if (!route) { attachmentRouteKey = null; attachmentBaseline = new Set(); return; }
+        if (!route) { attachmentRouteKey = null; attachmentBaseline = new Set(); attachmentBaselineMessageId = null; return; }
         const routeKey = route.guild + ':' + route.id;
         const current = visibleAttachmentKeys();
+        const latestId = latestVisibleMessageId();
         const entries = data.tickety.filter(item => item.guild === route.guild && item.id === route.id);
         if (attachmentRouteKey !== routeKey) {
             attachmentRouteKey = routeKey;
-            attachmentBaseline = current;
+            attachmentBaseline = new Set(current.keys());
+            attachmentBaselineMessageId = latestId;
             return;
         }
-        const fresh = [...current].filter(key => !attachmentBaseline.has(key));
-        attachmentBaseline = current;
+        const fresh = [...current.entries()].filter(([key, messageId]) =>
+            !attachmentBaseline.has(key) && attachmentBaselineMessageId && BigInt(messageId) > BigInt(attachmentBaselineMessageId)
+        );
+        attachmentBaseline = new Set(current.keys());
         if (!fresh.length || !entries.length) return;
         const now = Date.now();
         let detectedAnyNew = false;
         for (const entry of entries) {
             const known = new Set(entry.uploadKeys || []);
-            const unseen = fresh.filter(key => !known.has(key));
+            const unseen = fresh.filter(([key]) => !known.has(key));
             if (!unseen.length) continue;
             detectedAnyNew = true;
             entry.uploadActivity = true;
@@ -842,7 +851,7 @@
             entry.unreadDetectedAt = now;
             entry.uploadDetectedAt = now;
             entry.uploadCount = (entry.uploadCount || 0) + unseen.length;
-            entry.uploadKeys = [...new Set([...(entry.uploadKeys || []), ...unseen])].slice(-100);
+            entry.uploadKeys = [...new Set([...(entry.uploadKeys || []), ...unseen.map(([key]) => key)])].slice(-100);
         }
         if (!detectedAnyNew) return;
         save();
