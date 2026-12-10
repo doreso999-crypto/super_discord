@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version 1.8.3
+// @version 1.8.4
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.8.3';
+    const VERSION = '1.8.4';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -401,10 +401,11 @@
         const hasNotifications = ['channels','tickety'].some(tab =>
             data[tab].some(entry => !!(entry.mentioned || entry.unread || entry.activity))
         );
+        const hasTicketyNotifications = data.tickety.some(entry => !!(entry.mentioned || entry.unread || entry.activity));
         const floatingDot = root.querySelector('#dcsp-floating-notification');
         const ticketyDot = root.querySelector('#dcsp-tickety-notification');
         if (floatingDot) floatingDot.classList.toggle('visible', hasNotifications);
-        if (ticketyDot) ticketyDot.classList.toggle('visible', hasNotifications);
+        if (ticketyDot) ticketyDot.classList.toggle('visible', hasTicketyNotifications);
     }
     updateNotificationIndicators();
     for (const tab of ['channels','tickety','history']) {
@@ -891,10 +892,25 @@
         } else {
             for (const entry of entries) {
                 if (entry.lastMessageId && entry.lastMessageId !== latestId) {
-                    entry.activity = true;
-                    entry.unread = true;
-                    entry.unreadDetectedAt = Date.now();
-                    entry.activityDetectedAt = Date.now();
+                    const sidebarRow = document.querySelector('[data-list-item-id="channels___' + entry.id + '"]');
+                    const sidebarHasBadge = sidebarRow && (() => {
+                        const ancestors = [sidebarRow];
+                        let parent = sidebarRow.parentElement;
+                        for (let depth = 0; parent && depth < 5; depth++, parent = parent.parentElement) ancestors.push(parent);
+                        const classText = ancestors.map(el => typeof el.className === 'string' ? el.className : '').join(' ');
+                        const ariaText = ancestors.map(el => el.getAttribute?.('aria-label') || '').join(' ');
+                        const badge = ancestors.slice(0, 4).map(el => el.querySelector?.('[class*="mentionsBadge"]')).find(Boolean) || sidebarRow.querySelector('[class*="mentionsBadge"]');
+                        return /modeUnread(?:Important)?_[\w-]+|unreadImportant_[\w-]+/.test(classText) ||
+                            (!!badge && /^\d+$/.test(badge.textContent.trim()) && Number(badge.textContent.trim()) > 0) ||
+                            /\b\d+\s+mentions?\b|\bmention\b/i.test(ariaText);
+                    })();
+                    if (!sidebarRow || sidebarHasBadge) {
+                        entry.activity = true;
+                        entry.unread = true;
+                        entry.unreadDetectedAt = Date.now();
+                        entry.activityDetectedAt = Date.now();
+                        changed = true;
+                    }
                     entry.lastMessageId = latestId;
                     changed = true;
                 } else if (!entry.lastMessageId) {
@@ -928,8 +944,6 @@
             if (!/^\d+$/.test(id)) continue;
             const savedEntries = entries.filter(item => String(item.id) === id);
             if (!savedEntries.length) continue;
-            const activeRouteNow = currentRoute();
-            if (activeRouteNow && savedEntries.some(item => item.guild === activeRouteNow.guild && item.id === activeRouteNow.id)) continue;
             // Walk a few ancestors because Discord places unread classes and mention badges
             // on different elements within the channel row.
             const rowAncestors = [node];
@@ -941,21 +955,17 @@
                 [...node.querySelectorAll('[class]')].map(el => typeof el.className === 'string' ? el.className : '').join(' ');
             const mentionBadge = rowAncestors.slice(0, 4).map(el => el.querySelector?.('[class*="mentionsBadge"]')).find(Boolean) || node.querySelector('[class*="mentionsBadge"]');
             const mentionCountText = mentionBadge?.textContent?.trim() || '';
-            const hasMentionBadge = !!mentionBadge && /^\\d+$/.test(mentionCountText) && Number(mentionCountText) > 0;
-            const mentioned = hasMentionBadge || /\\b\\d+\\s+mentions?\\b/i.test(aria) || /\\bmention\\b/i.test(aria);
-            const unread = /modeUnread(?:Important)?_[\\w-]+|unreadImportant_[\\w-]+/.test(classes);
-            if (!mentioned && !unread) continue;
+            const hasMentionBadge = !!mentionBadge && /^\d+$/.test(mentionCountText) && Number(mentionCountText) > 0;
+            const mentioned = hasMentionBadge || /\b\d+\s+mentions?\b/i.test(aria) || /\bmention\b/i.test(aria);
+            const unread = /modeUnread(?:Important)?_[\w-]+|unreadImportant_[\w-]+/.test(classes);
+            // A rendered Discord sidebar row is authoritative: mirror its current badge
+            // state, including clearing stale indicators when Discord removes the badge.
             for (const entry of savedEntries) {
-                if (mentioned && !entry.mentioned) {
-                    entry.mentioned = true;
-                    entry.mentionedAt = Date.now();
-                    changed = true;
-                }
-                if ((mentioned || unread) && !entry.unread) {
-                    entry.unread = true;
-                    entry.unreadDetectedAt = Date.now();
-                    changed = true;
-                }
+                const nextMentioned = mentioned;
+                const nextUnread = mentioned || unread;
+                if (!!entry.mentioned !== nextMentioned) { entry.mentioned = nextMentioned; changed = true; }
+                if (!!entry.unread !== nextUnread) { entry.unread = nextUnread; changed = true; }
+                if (entry.activity) { entry.activity = false; changed = true; }
             }
         }
         if (changed) {
