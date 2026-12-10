@@ -834,6 +834,13 @@
             attachmentBaselineMessageId = latestId;
             return;
         }
+        // If Discord had not rendered message rows during the first pass, establish
+        // the baseline once the latest message ID becomes available.
+        if (!attachmentBaselineMessageId && latestId) {
+            attachmentBaselineMessageId = latestId;
+            attachmentBaseline = new Set(current.keys());
+            return;
+        }
         const fresh = [...current.entries()].filter(([key, messageId]) =>
             !attachmentBaseline.has(key) && attachmentBaselineMessageId && BigInt(messageId) > BigInt(attachmentBaselineMessageId)
         );
