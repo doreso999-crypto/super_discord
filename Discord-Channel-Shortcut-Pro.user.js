@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.8.7';
+    const VERSION = '1.8.8';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -362,7 +362,7 @@
           <button class="dcsp-add" id="dcsp-add-channels">+ Add Current Channel / Thread</button>
         </section>
         <section class="dcsp-tab-panel" id="dcsp-tickety-panel" role="tabpanel">
-          <div class="dcsp-toolbar"><input class="dcsp-search" id="dcsp-search-tickety" placeholder="Search" autocomplete="off"><select class="dcsp-creator-filter" id="dcsp-creator-filter" title="Filter threads by creator"><option value="all">All creators</option></select><select class="dcsp-sort" id="dcsp-sort-tickety"><option value="manual">Manual order</option><option value="newest">Newest created</option><option value="oldest">Oldest created</option><option value="az">Alphabetical A–Z</option><option value="za">Alphabetical Z–A</option></select></div>
+          <div class="dcsp-toolbar"><input class="dcsp-search" id="dcsp-search-tickety" placeholder="Search" autocomplete="off"><select class="dcsp-creator-filter" id="dcsp-creator-filter" title="Filter threads by creator"></select><select class="dcsp-sort" id="dcsp-sort-tickety"><option value="manual">Manual order</option><option value="newest">Newest created</option><option value="oldest">Oldest created</option><option value="az">Alphabetical A–Z</option><option value="za">Alphabetical Z–A</option></select></div>
           <div class="dcsp-list" id="dcsp-list-tickety"></div>
           <button class="dcsp-add" id="dcsp-add-tickety">+ Add Current Channel / Thread</button>
         </section>
@@ -492,15 +492,12 @@
             if (!creators.has(id)) creators.set(id, label);
         }
         select.replaceChildren();
-        const all = document.createElement('option');
-        all.value = 'all'; all.textContent = 'All creators';
-        select.appendChild(all);
         for (const [id,label] of [...creators.entries()].sort((a,b)=>a[1].localeCompare(b[1]))) {
             const option = document.createElement('option');
             option.value = id; option.textContent = label;
             select.appendChild(option);
         }
-        select.value = creators.has(selected) ? selected : 'all';
+        select.value = creators.has(selected) ? selected : (creators.keys().next().value || '');
     }
     const loadDatabaseButton = root.querySelector('#dcsp-load-db');
     const setLocationButton = root.querySelector('#dcsp-set-location');
@@ -780,10 +777,9 @@
             refreshCreatorFilter();
         }
         const list=refs[tab].list, query=refs[tab].search.value.trim(), mode=refs[tab].sort.value;
-        const creatorFilter = tab === 'tickety' ? (refs.tickety.creator?.value || 'all') : 'all';
+        const creatorFilter = tab === 'tickety' ? (refs.tickety.creator?.value || '') : '';
         const entries=data[tab].filter(c=>fuzzyMatch(c.name,query) &&
-            (tab !== 'tickety' || creatorFilter === 'all' ||
-             (creatorFilter === '__unknown__' ? !c.creatorId : String(c.creatorId || '') === creatorFilter))).slice();
+            (tab !== 'tickety' || (creatorFilter === '__unknown__' ? !c.creatorId : String(c.creatorId || '') === creatorFilter))).slice();
         if(mode==='newest') entries.sort((a,b)=>(b.createdAt||b.addedAt||0)-(a.createdAt||a.addedAt||0));
         if(mode==='oldest') entries.sort((a,b)=>(a.createdAt||a.addedAt||0)-(b.createdAt||b.addedAt||0));
         if(mode==='az') entries.sort((a,b)=>a.name.localeCompare(b.name));
