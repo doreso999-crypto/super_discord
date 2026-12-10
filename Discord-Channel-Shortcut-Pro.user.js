@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version 1.8.6
+// @version 1.8.7
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.8.6';
+    const VERSION = '1.8.7';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -362,7 +362,7 @@
           <button class="dcsp-add" id="dcsp-add-channels">+ Add Current Channel / Thread</button>
         </section>
         <section class="dcsp-tab-panel" id="dcsp-tickety-panel" role="tabpanel">
-          <div class="dcsp-toolbar"><input class="dcsp-search" id="dcsp-search-tickety" placeholder="Search" autocomplete="off"><select class="dcsp-sort" id="dcsp-sort-tickety"><option value="manual">Manual order</option><option value="newest">Newest created</option><option value="oldest">Oldest created</option><option value="az">Alphabetical A–Z</option><option value="za">Alphabetical Z–A</option></select></div>
+          <div class="dcsp-toolbar"><input class="dcsp-search" id="dcsp-search-tickety" placeholder="Search" autocomplete="off"><select class="dcsp-creator-filter" id="dcsp-creator-filter" title="Filter threads by creator"><option value="all">All creators</option></select><select class="dcsp-sort" id="dcsp-sort-tickety"><option value="manual">Manual order</option><option value="newest">Newest created</option><option value="oldest">Oldest created</option><option value="az">Alphabetical A–Z</option><option value="za">Alphabetical Z–A</option></select></div>
           <div class="dcsp-list" id="dcsp-list-tickety"></div>
           <button class="dcsp-add" id="dcsp-add-tickety">+ Add Current Channel / Thread</button>
         </section>
@@ -412,6 +412,7 @@
         refs[tab] = {
             search: root.querySelector('#dcsp-search-' + tab),
             sort: root.querySelector('#dcsp-sort-' + tab),
+            creator: tab === 'tickety' ? root.querySelector('#dcsp-creator-filter') : null,
             list: root.querySelector('#dcsp-list-' + tab),
             add: root.querySelector('#dcsp-add-' + tab),
             button: root.querySelector('#dcsp-tab-' + tab),
@@ -432,6 +433,75 @@
     refs.history.button.addEventListener('click', () => activateTab('history'));
 
     const pageWindow = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+    // Read thread ownership from Discord's own Flux stores; never infer it from message authors.
+    let discordStores = null;
+    function getDiscordStores() {
+        if (discordStores) return discordStores;
+        try {
+            const chunks = pageWindow.webpackChunkdiscord_app;
+            if (!Array.isArray(chunks)) return null;
+            let webpackRequire = null;
+            chunks.push([[ 'dcsp_' + Date.now() ], {}, req => { webpackRequire = req; }]);
+            if (!webpackRequire?.c) return null;
+            let channelStore = null, userStore = null;
+            for (const module of Object.values(webpackRequire.c)) {
+                const exp = module?.exports;
+                for (const candidate of [exp, exp?.default, exp?.Z, exp?.ZP]) {
+                    if (!candidate || (typeof candidate !== 'object' && typeof candidate !== 'function')) continue;
+                    if (!channelStore && typeof candidate.getChannel === 'function') channelStore = candidate;
+                    if (!userStore && typeof candidate.getUser === 'function') userStore = candidate;
+                }
+                if (channelStore && userStore) break;
+            }
+            if (!channelStore) return null;
+            discordStores = {channelStore,userStore};
+            return discordStores;
+        } catch (error) {
+            console.debug('[super_discord] Discord store lookup unavailable:', error);
+            return null;
+        }
+    }
+    function syncTicketyCreators() {
+        const stores = getDiscordStores();
+        if (!stores) return false;
+        let changed = false;
+        for (const entry of data.tickety) {
+            try {
+                const channel = stores.channelStore.getChannel(entry.id);
+                const ownerId = channel?.ownerId || channel?.owner_id || null;
+                if (!ownerId) continue;
+                const user = stores.userStore?.getUser?.(ownerId);
+                const creatorName = user
+                    ? (user.globalName || user.global_name || user.username || user.tag || String(ownerId))
+                    : String(ownerId);
+                if (String(entry.creatorId || '') !== String(ownerId)) { entry.creatorId = String(ownerId); changed = true; }
+                if (entry.creatorName !== creatorName) { entry.creatorName = creatorName; changed = true; }
+            } catch (_) {}
+        }
+        if (changed) save();
+        return changed;
+    }
+    function refreshCreatorFilter() {
+        const select = refs.tickety.creator;
+        if (!select) return;
+        const selected = select.value || 'all';
+        const creators = new Map();
+        for (const entry of data.tickety) {
+            const id = entry.creatorId ? String(entry.creatorId) : '__unknown__';
+            const label = entry.creatorName || 'Unknown creator';
+            if (!creators.has(id)) creators.set(id, label);
+        }
+        select.replaceChildren();
+        const all = document.createElement('option');
+        all.value = 'all'; all.textContent = 'All creators';
+        select.appendChild(all);
+        for (const [id,label] of [...creators.entries()].sort((a,b)=>a[1].localeCompare(b[1]))) {
+            const option = document.createElement('option');
+            option.value = id; option.textContent = label;
+            select.appendChild(option);
+        }
+        select.value = creators.has(selected) ? selected : 'all';
+    }
     const loadDatabaseButton = root.querySelector('#dcsp-load-db');
     const setLocationButton = root.querySelector('#dcsp-set-location');
     const databaseConnectButton = root.querySelector('#dcsp-db-reconnect');
@@ -705,8 +775,15 @@
     }
     function render(tab) {
         if(tab==='history'){renderHistory();return;}
+        if(tab==='tickety') {
+            syncTicketyCreators();
+            refreshCreatorFilter();
+        }
         const list=refs[tab].list, query=refs[tab].search.value.trim(), mode=refs[tab].sort.value;
-        const entries=data[tab].filter(c=>fuzzyMatch(c.name,query)).slice();
+        const creatorFilter = tab === 'tickety' ? (refs.tickety.creator?.value || 'all') : 'all';
+        const entries=data[tab].filter(c=>fuzzyMatch(c.name,query) &&
+            (tab !== 'tickety' || creatorFilter === 'all' ||
+             (creatorFilter === '__unknown__' ? !c.creatorId : String(c.creatorId || '') === creatorFilter))).slice();
         if(mode==='newest') entries.sort((a,b)=>(b.createdAt||b.addedAt||0)-(a.createdAt||a.addedAt||0));
         if(mode==='oldest') entries.sort((a,b)=>(a.createdAt||a.addedAt||0)-(b.createdAt||b.addedAt||0));
         if(mode==='az') entries.sort((a,b)=>a.name.localeCompare(b.name));
@@ -1076,6 +1153,7 @@
     for(const tab of ['channels','tickety','history']){
         refs[tab].search.addEventListener('input',()=>render(tab));
         refs[tab].sort.addEventListener('change',()=>render(tab));
+        if (refs[tab].creator) refs[tab].creator.addEventListener('change',()=>render(tab));
         if (!refs[tab].add) continue;
         refs[tab].add.addEventListener('click',()=>{
             const route=currentRoute();
