@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version 1.8.5
+// @version 1.8.6
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.8.5';
+    const VERSION = '1.8.6';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -938,7 +938,7 @@
             const badge = node.querySelector('[class*="channelInfo"] [class*="mentionsBadge"] [class*="numberBadge"]') ||
                 node.querySelector('[class*="mentionsBadge"] [class*="numberBadge"]');
             const badgeText = badge?.textContent?.trim() || '';
-            const badgeCount = /^\\d+$/.test(badgeText) ? Number(badgeText) : 0;
+            const badgeCount = /^\d+$/.test(badgeText) ? Number(badgeText) : 0;
             const hasBadge = !!badge && badgeCount > 0;
             for (const entry of savedEntries) {
                 const nextMentioned = hasBadge;
