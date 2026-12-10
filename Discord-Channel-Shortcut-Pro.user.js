@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version 1.8.4
+// @version 1.8.5
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.8.4';
+    const VERSION = '1.8.5';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -892,24 +892,13 @@
         } else {
             for (const entry of entries) {
                 if (entry.lastMessageId && entry.lastMessageId !== latestId) {
-                    const sidebarRow = document.querySelector('[data-list-item-id="channels___' + entry.id + '"]');
-                    const sidebarHasBadge = sidebarRow && (() => {
-                        const ancestors = [sidebarRow];
-                        let parent = sidebarRow.parentElement;
-                        for (let depth = 0; parent && depth < 5; depth++, parent = parent.parentElement) ancestors.push(parent);
-                        const classText = ancestors.map(el => typeof el.className === 'string' ? el.className : '').join(' ');
-                        const ariaText = ancestors.map(el => el.getAttribute?.('aria-label') || '').join(' ');
-                        const badge = ancestors.slice(0, 4).map(el => el.querySelector?.('[class*="mentionsBadge"]')).find(Boolean) || sidebarRow.querySelector('[class*="mentionsBadge"]');
-                        return /modeUnread(?:Important)?_[\w-]+|unreadImportant_[\w-]+/.test(classText) ||
-                            (!!badge && /^\d+$/.test(badge.textContent.trim()) && Number(badge.textContent.trim()) > 0) ||
-                            /\b\d+\s+mentions?\b|\bmention\b/i.test(ariaText);
-                    })();
-                    if (!sidebarRow || sidebarHasBadge) {
+                    // Message changes alone do not create Tickety notifications.
+                    // Tickety notifications are mirrored only from its native sidebar badge.
+                    if (!data.tickety.includes(entry)) {
                         entry.activity = true;
                         entry.unread = true;
                         entry.unreadDetectedAt = Date.now();
                         entry.activityDetectedAt = Date.now();
-                        changed = true;
                     }
                     entry.lastMessageId = latestId;
                     changed = true;
@@ -944,25 +933,16 @@
             if (!/^\d+$/.test(id)) continue;
             const savedEntries = entries.filter(item => String(item.id) === id);
             if (!savedEntries.length) continue;
-            // Walk a few ancestors because Discord places unread classes and mention badges
-            // on different elements within the channel row.
-            const rowAncestors = [node];
-            let parent = node.parentElement;
-            for (let depth = 0; parent && depth < 5; depth++, parent = parent.parentElement) rowAncestors.push(parent);
-            const row = rowAncestors[rowAncestors.length - 1];
-            const aria = rowAncestors.map(el => el.getAttribute?.('aria-label') || '').join(' ');
-            const classes = rowAncestors.map(el => typeof el.className === 'string' ? el.className : '').join(' ') + ' ' +
-                [...node.querySelectorAll('[class]')].map(el => typeof el.className === 'string' ? el.className : '').join(' ');
-            const mentionBadge = rowAncestors.slice(0, 4).map(el => el.querySelector?.('[class*="mentionsBadge"]')).find(Boolean) || node.querySelector('[class*="mentionsBadge"]');
-            const mentionCountText = mentionBadge?.textContent?.trim() || '';
-            const hasMentionBadge = !!mentionBadge && /^\d+$/.test(mentionCountText) && Number(mentionCountText) > 0;
-            const mentioned = hasMentionBadge || /\b\d+\s+mentions?\b/i.test(aria) || /\bmention\b/i.test(aria);
-            const unread = /modeUnread(?:Important)?_[\w-]+|unreadImportant_[\w-]+/.test(classes);
-            // A rendered Discord sidebar row is authoritative: mirror its current badge
-            // state, including clearing stale indicators when Discord removes the badge.
+            // The numeric badge inside this exact thread row is authoritative.
+            // Do not infer state from the thread name, aria labels, or generic unread classes.
+            const badge = node.querySelector('[class*="channelInfo"] [class*="mentionsBadge"] [class*="numberBadge"]') ||
+                node.querySelector('[class*="mentionsBadge"] [class*="numberBadge"]');
+            const badgeText = badge?.textContent?.trim() || '';
+            const badgeCount = /^\\d+$/.test(badgeText) ? Number(badgeText) : 0;
+            const hasBadge = !!badge && badgeCount > 0;
             for (const entry of savedEntries) {
-                const nextMentioned = mentioned;
-                const nextUnread = mentioned || unread;
+                const nextMentioned = hasBadge;
+                const nextUnread = hasBadge;
                 if (!!entry.mentioned !== nextMentioned) { entry.mentioned = nextMentioned; changed = true; }
                 if (!!entry.unread !== nextUnread) { entry.unread = nextUnread; changed = true; }
                 if (entry.activity) { entry.activity = false; changed = true; }
@@ -988,7 +968,7 @@
         unreadScanQueued = true;
         requestAnimationFrame(() => { unreadScanQueued = false; scanDiscordUnreadState(); });
     });
-    unreadObserver.observe(document.body, {subtree:true, childList:true, attributes:true, attributeFilter:['aria-label','class','title']});
+    unreadObserver.observe(document.body, {subtree:true, childList:true, attributes:true, attributeFilter:['aria-label','class','title'],characterData:true});
     scanDiscordUnreadState();
     // No interval polling: react only to Discord sidebar mutations and navigation.
     window.addEventListener('popstate', () => { scanDiscordUnreadState(); queueMessageActivityScan(); });
