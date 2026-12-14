@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.17.0
+// @version      1.18.0
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -631,6 +631,20 @@
     function collapse() { panel.classList.remove('open'); backdrop.classList.remove('open'); root.querySelector('#dcsp-toggle-label').textContent = '#'; }
     backdrop.addEventListener('click', collapse);
     toggle.addEventListener('click', async () => { await databaseReady; panel.classList.contains('open') ? collapse() : expand(); });
+
+    // Ctrl+Space toggles the panel; leave text entry and IME shortcuts untouched.
+    document.addEventListener('keydown', async event => {
+        if (!(event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey &&
+              (event.code === 'Space' || event.key === ' '))) return;
+        const target = event.target;
+        if (target instanceof Element &&
+            (target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="textbox"]'))) return;
+        if (event.repeat) return;
+        event.preventDefault();
+        event.stopPropagation();
+        await databaseReady;
+        panel.classList.contains('open') ? collapse() : expand();
+    }, true);
 
     function normalize(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,''); }
     function editDistance(a,b) {
