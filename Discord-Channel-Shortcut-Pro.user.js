@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version 1.8.7
+// @version      1.10.0
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.9.0';
+    const VERSION = '1.10.0';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -1009,6 +1009,141 @@
     messageObserver.observe(document.body, {subtree:true, childList:true, characterData:true});
     scanMessageActivity();
     queueClientStatusScan();
+
+    // Global live status monitoring. Subscribe to Discord's Flux dispatcher so
+    // messages can be captured even when their channel is not currently rendered.
+    let globalStatusMonitorAttached = false;
+    let globalStatusDispatcher = null;
+    let globalRoleStore = null;
+    const disputeRoleIdsByGuild = new Map();
+
+    function getDiscordWebpackRequire() {
+        try {
+            const chunks = window.webpackChunkdiscord_app;
+            if (!Array.isArray(chunks)) return null;
+            let webpackRequire = null;
+            chunks.push([['dcsp_' + Date.now()], {}, req => { webpackRequire = req; }]);
+            return webpackRequire;
+        } catch (error) {
+            console.warn('[super_discord] could not access Discord webpack runtime:', error);
+            return null;
+        }
+    }
+
+    function discoverGlobalStatusDependencies() {
+        const webpackRequire = getDiscordWebpackRequire();
+        if (!webpackRequire?.c) return false;
+        let dispatcher = null;
+        let roleStore = null;
+        for (const module of Object.values(webpackRequire.c)) {
+            const exp = module?.exports;
+            if (!exp) continue;
+            const candidates = [exp, exp.default];
+            if (typeof exp === 'object') candidates.push(...Object.values(exp));
+            for (const candidate of candidates) {
+                if (!candidate || (typeof candidate !== 'object' && typeof candidate !== 'function')) continue;
+                if (!dispatcher && typeof candidate.subscribe === 'function' &&
+                    typeof candidate.unsubscribe === 'function' && typeof candidate.dispatch === 'function') {
+                    dispatcher = candidate;
+                }
+                if (!roleStore && typeof candidate.getRoles === 'function') roleStore = candidate;
+                if (dispatcher && roleStore) break;
+            }
+            if (dispatcher && roleStore) break;
+        }
+        globalStatusDispatcher = dispatcher;
+        globalRoleStore = roleStore;
+        return !!(dispatcher && roleStore);
+    }
+
+    function getDisputeTeamRoleIds(guildId) {
+        const guildKey = String(guildId || '');
+        if (!guildKey || !globalRoleStore) return [];
+        if (disputeRoleIdsByGuild.has(guildKey)) return disputeRoleIdsByGuild.get(guildKey);
+        let roles = null;
+        try { roles = globalRoleStore.getRoles(guildKey); } catch (error) {
+            console.warn('[super_discord] could not read guild roles:', error);
+        }
+        const values = roles instanceof Map ? [...roles.values()] :
+            Array.isArray(roles) ? roles : Object.values(roles || {});
+        const ids = values.filter(role =>
+            String(role?.name || '').trim().toLowerCase() === 'dispute team'
+        ).map(role => String(role.id || role.roleId || '')).filter(Boolean);
+        disputeRoleIdsByGuild.set(guildKey, ids);
+        return ids;
+    }
+
+    function captureGlobalStatusMessage(payload) {
+        const message = payload?.message || payload?.data?.message || payload;
+        const guildId = String(message?.guild_id || payload?.guild_id || '');
+        const channelId = String(message?.channel_id || payload?.channel_id || '');
+        const messageId = String(message?.id || '');
+        if (!guildId || !channelId || !messageId) return;
+
+        const mentionedRoleIds = Array.isArray(message.mention_roles)
+            ? message.mention_roles.map(String) : [];
+        if (!mentionedRoleIds.length) return;
+        const targetRoleIds = getDisputeTeamRoleIds(guildId);
+        if (!targetRoleIds.length || !mentionedRoleIds.some(id => targetRoleIds.includes(id))) return;
+
+        const content = String(message.content || '').replace(/\s+/g, ' ').trim();
+        if (!content) return;
+        let status = null;
+        if (/\b(?:STOPPED|STOPED|STOP)\b/i.test(content)) status = 'stopped';
+        else if (/\b(?:PAUSED|PAUSE)\b/i.test(content)) status = 'paused';
+        else if (/\b(?:CONTINUED|CONTINUE)\b/i.test(content)) status = 'continued';
+        if (!status) return;
+
+        const key = guildId + ':' + channelId + ':' + messageId;
+        const existing = data.statusUpdates.find(entry => entry.key === key);
+        const author = message.author?.global_name || message.author?.username || 'Unknown sender';
+        const parsedTime = Date.parse(message.timestamp || '');
+        const timestamp = Number.isFinite(parsedTime) ? parsedTime : discordCreatedAt(messageId) || Date.now();
+        const route = currentRoute();
+        const resolvedChannelName = route?.id === channelId ? channelName() : ('Channel ' + channelId);
+        const record = {
+            key, guild: guildId, channelId, messageId,
+            channelName: resolvedChannelName, author, status, content, timestamp,
+            detectedAt: existing?.detectedAt || Date.now()
+        };
+        if (existing) {
+            if (existing.status === status && existing.content === content && existing.author === author) return;
+            Object.assign(existing, record);
+        } else {
+            data.statusUpdates.unshift(record);
+        }
+        data.statusUpdates = data.statusUpdates.slice(0, 1000);
+        save();
+        if (panel.classList.contains('open') && activeTab === 'status') renderStatus();
+    }
+
+    function startGlobalStatusMonitor() {
+        if (globalStatusMonitorAttached) return true;
+        if (!discoverGlobalStatusDependencies()) {
+            console.warn('[super_discord] global status monitor unavailable; DOM monitoring remains active.');
+            return false;
+        }
+        try {
+            globalStatusDispatcher.subscribe('MESSAGE_CREATE', captureGlobalStatusMessage);
+            globalStatusMonitorAttached = true;
+            console.log('[super_discord] global MESSAGE_CREATE status monitoring attached.');
+            return true;
+        } catch (error) {
+            console.warn('[super_discord] could not subscribe to global message events:', error);
+            return false;
+        }
+    }
+
+    // Discord modules can finish initializing just after document-idle.
+    // Retry briefly after the external database has been restored.
+    databaseReady.then(() => {
+        if (startGlobalStatusMonitor()) return;
+        let attempts = 0;
+        const retry = setInterval(() => {
+            attempts++;
+            if (startGlobalStatusMonitor() || attempts >= 20) clearInterval(retry);
+        }, 1000);
+    }).catch(error => console.warn('[super_discord] database initialization delayed global monitoring:', error));
 
     // Detect unread and mention states from Discord's rendered channel/thread sidebar.
     // Discord renders these as [data-list-item-id="channels___<ID>"], not anchor hrefs.
