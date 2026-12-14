@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.24.9
+// @version      1.25.0
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.24.9';
+    const VERSION = '1.25.0';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -30,6 +30,7 @@
     data.tickety = Array.isArray(data.tickety) ? data.tickety : [];
     data.history = Array.isArray(data.history) ? data.history : [];
     data.statusUpdates = Array.isArray(data.statusUpdates) ? data.statusUpdates : [];
+    data.ticketyFollowupTemplate = typeof data.ticketyFollowupTemplate === 'string' ? data.ticketyFollowupTemplate : 'Please follow up with {handler} regarding this ticket.';
     // Existing saved status entries predate read tracking; treat them as already read.
     for (const entry of data.statusUpdates) if (typeof entry.read !== 'boolean') entry.read = true;
     data.position = data.position || { left: window.innerWidth - 74, top: window.innerHeight - 74 };
@@ -390,6 +391,11 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
 
         /* Expanded workspace: 5% breathing room around the panel and larger typography. */
         #dcsp-panel{border-radius:12px}
+        .dcsp-pin-icon{display:inline-flex;vertical-align:middle;margin-left:8px;color:#aebbd0}
+        .dcsp-pin-icon svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+        .dcsp-ticket-handler{display:flex;align-items:center;gap:8px;margin-top:8px;color:#c0c6d2;font-size:calc(13px / var(--dcsp-zoom-factor, 1))}
+        .dcsp-ticket-handler img{width:24px;height:24px;border-radius:50%;object-fit:cover}
+        .dcsp-follow-up:disabled{opacity:.45;cursor:not-allowed}
         .dcsp-header{padding:19px 24px;font-size:calc(17px / var(--dcsp-zoom-factor, 1))}
         .dcsp-header-actions .dcsp-action{font-size:calc(14px / var(--dcsp-zoom-factor, 1));padding:10px 13px}
         .dcsp-db-inline-wrap{padding:11px 20px;font-size:calc(13px / var(--dcsp-zoom-factor, 1))}
@@ -450,7 +456,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
           <button class="dcsp-add" id="dcsp-add-channels">+ Add Current Channel / Thread</button>
         </section>
         <section class="dcsp-tab-panel" id="dcsp-tickety-panel" role="tabpanel">
-          <div class="dcsp-toolbar"><div class="dcsp-search-wrap"><svg class="dcsp-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input class="dcsp-search" id="dcsp-search-tickety" placeholder="Search" autocomplete="off"></div><select class="dcsp-sort" id="dcsp-sort-tickety"><option value="manual">Manual order</option><option value="newest">Newest created</option><option value="oldest">Oldest created</option><option value="az">Alphabetical A–Z</option><option value="za">Alphabetical Z–A</option></select></div>
+          <div class="dcsp-toolbar"><button type="button" class="dcsp-action" id="dcsp-ticket-template">Follow-up template</button><div class="dcsp-search-wrap"><svg class="dcsp-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input class="dcsp-search" id="dcsp-search-tickety" placeholder="Search" autocomplete="off"></div><select class="dcsp-sort" id="dcsp-sort-tickety"><option value="manual">Manual order</option><option value="newest">Newest created</option><option value="oldest">Oldest created</option><option value="az">Alphabetical A–Z</option><option value="za">Alphabetical Z–A</option></select></div>
           <div class="dcsp-list" id="dcsp-list-tickety"></div>
           <button class="dcsp-add" id="dcsp-add-tickety">+ Add Current Channel / Thread</button>
         </section>
@@ -570,6 +576,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
             section: root.querySelector('#dcsp-' + tab + '-panel')
         };
     }
+    root.querySelector('#dcsp-ticket-template').addEventListener('click',()=>{const next=prompt('Follow-up message template. Use {handler} for the assigned responder mention:',data.ticketyFollowupTemplate);if(next===null)return;if(!next.trim()){showToast('Template cannot be empty.','error');return;}data.ticketyFollowupTemplate=next.trim();save();showToast('Follow-up template saved.','success');});
     refs.activity.filter=root.querySelector('#dcsp-activity-filter'); refs.activity.list=root.querySelector('#dcsp-list-activity'); refs.activity.filter.addEventListener('change',renderActivity);
     refs.status.order = root.querySelector('#dcsp-status-order');
     refs.status.date = root.querySelector('#dcsp-status-date');
@@ -1054,7 +1061,9 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
             const meta=document.createElement('div');meta.className='dcsp-meta';
             meta.textContent='Closed: '+dateLabel(entry.closedAt)+' ('+relativeAge(entry.closedAt)+') · From: '+(entry.sourceTab==='tickety'?'Tickety':'Channels');
             wrap.append(name,meta);
+            if(tab==='tickety'&&entry.handlerId){const handler=document.createElement('div');handler.className='dcsp-ticket-handler';if(entry.handlerAvatar){const avatar=document.createElement('img');avatar.src=entry.handlerAvatar;avatar.alt='';avatar.loading='lazy';handler.appendChild(avatar);}const handlerName=document.createElement('span');handlerName.textContent='Handled by '+(entry.handlerName||'Unknown');handler.appendChild(handlerName);wrap.appendChild(handler);}
             const actions=document.createElement('div');actions.className='dcsp-actions';
+            if(tab==='tickety'){const follow=document.createElement('button');follow.type='button';follow.className='dcsp-action dcsp-follow-up';follow.textContent='Follow up';follow.title=entry.handlerId?'Copy follow-up message and open ticket':'Waiting for first human reply';follow.disabled=!entry.handlerId;follow.addEventListener('click',event=>{event.stopPropagation();prepareTicketFollowup(entry);});actions.appendChild(follow);}
             const more=document.createElement('button');more.type='button';more.className='dcsp-action dcsp-more';more.textContent='⋯';more.title='More options';more.setAttribute('aria-label','More options');
             more.addEventListener('click',event=>{event.stopPropagation();openShortcutMenu(entry,'history',more);});
             more.addEventListener('contextmenu',event=>{event.preventDefault();event.stopPropagation();openShortcutMenu(entry,'history',more);});
@@ -1063,6 +1072,13 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
             item.addEventListener('contextmenu',event=>{event.preventDefault();event.stopPropagation();openShortcutMenu(entry,'history',more);});
             list.appendChild(item);
         });
+    }
+    function prepareTicketFollowup(entry){
+        if(!entry.handlerId){showToast('No handler captured yet. Open this ticket and wait for the first human reply to be detected.','error');return;}
+        const mention='<@'+String(entry.handlerId)+'>';
+        const message=String(data.ticketyFollowupTemplate||'Please follow up with {handler} regarding this ticket.').replace(/\\{handler\\}/gi,mention);
+        const copy=navigator.clipboard?.writeText?.(message);
+        Promise.resolve(copy).then(()=>{showToast('Follow-up copied with a real Discord mention. Paste it into the ticket to review and send.','success');navigate(entry,'tickety');}).catch(()=>{showToast('Clipboard access failed. Opening ticket; use the template option to copy again.','error');navigate(entry,'tickety');});
     }
     function render(tab) {
         if(tab==='history'){renderHistory();return;}
@@ -1086,9 +1102,10 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
                 else if(entry.mentioned) item.classList.add('dcsp-tickety-mentioned');
                 else if(entry.unread || entry.activity) item.classList.add('dcsp-tickety-activity');
             }
-            if(tab==='channels'&&entry.pinned){const p=document.createElement('span');p.className='dcsp-pin-indicator';p.textContent='PINNED';item.appendChild(p);} const grip=document.createElement('span');grip.className='dcsp-grip';grip.textContent='⠿';grip.title='Drag to reorder (Manual order)';
+            const grip=document.createElement('span');grip.className='dcsp-grip';grip.textContent='⠿';grip.title='Drag to reorder (Manual order)';
             const wrap=document.createElement('div');wrap.className='dcsp-name-wrap';
             const name=document.createElement('div');name.className='dcsp-name';name.textContent=entry.name;name.title=entry.name;
+            if(tab==='channels'&&entry.pinned){const pin=document.createElement('span');pin.className='dcsp-pin-icon';pin.title='Pinned';pin.setAttribute('aria-label','Pinned');pin.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l-1 6 3 3v2H6v-2l3-3-1-6Zm4 11v7"/></svg>';name.appendChild(pin);}
             const staleTickety = tab === 'tickety' && entry.lastVisitedAt && (Date.now() - entry.lastVisitedAt >= 6 * 86400000);
             if(staleTickety) name.classList.add('dcsp-stale');
             if(entry.mentioned || entry.activity || entry.unread){const badge=document.createElement('span');badge.className='dcsp-unread'+(entry.mentioned?'':' dcsp-new-activity');badge.textContent=entry.mentioned?'MENTION':'NEW ACTIVITY';name.appendChild(badge);}
@@ -1357,6 +1374,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
     let globalStatusMonitorAttached = false;
     let globalStatusDispatcher = null;
     let globalRoleStore = null;
+    let globalCurrentUserStore = null;
     const disputeRoleIdsByGuild = new Map();
 
     function getDiscordWebpackRequire() {
@@ -1377,6 +1395,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         if (!webpackRequire?.c) return false;
         let dispatcher = null;
         let roleStore = null;
+        let userStore = null;
         for (const module of Object.values(webpackRequire.c)) {
             const exp = module?.exports;
             if (!exp) continue;
@@ -1389,12 +1408,14 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
                     dispatcher = candidate;
                 }
                 if (!roleStore && typeof candidate.getRoles === 'function') roleStore = candidate;
-                if (dispatcher && roleStore) break;
+                if (!userStore && typeof candidate.getCurrentUser === 'function') userStore = candidate;
+                if (dispatcher && roleStore && userStore) break;
             }
-            if (dispatcher && roleStore) break;
+            if (dispatcher && roleStore && userStore) break;
         }
         globalStatusDispatcher = dispatcher;
         globalRoleStore = roleStore;
+        globalCurrentUserStore = userStore;
         return !!(dispatcher && roleStore);
     }
 
@@ -1413,6 +1434,25 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         ).map(role => String(role.id || role.roleId || '')).filter(Boolean);
         disputeRoleIdsByGuild.set(guildKey, ids);
         return ids;
+    }
+
+    function captureTicketHandlerMessage(payload){
+        const message=payload?.message||payload?.data?.message||payload;
+        const guildId=String(message?.guild_id||payload?.guild_id||'');
+        const channelId=String(message?.channel_id||payload?.channel_id||'');
+        const author=message?.author;
+        const authorId=String(author?.id||'');
+        if(!guildId||!channelId||!authorId||author?.bot||author?.system) return;
+        const ticket=data.tickety.find(entry=>String(entry.guild)===guildId&&String(entry.id)===channelId);
+        if(!ticket||ticket.handlerId) return;
+        let currentUserId='';try{currentUserId=String(globalCurrentUserStore?.getCurrentUser?.()?.id||'');}catch{}
+        if(currentUserId&&authorId===currentUserId) return;
+        const username=String(author.global_name||author.username||'').trim();
+        if(!username) return;
+        const avatarHash=author.avatar;
+        const avatar=avatarHash?'https://cdn.discordapp.com/avatars/'+authorId+'/'+avatarHash+'.png?size=64':(authorId?'https://cdn.discordapp.com/embed/avatars/'+(Number(BigInt(authorId)>>22n)%6)+'.png': '');
+        Object.assign(ticket,{handlerId:authorId,handlerName:username,handlerAvatar:avatar,handlerAssignedAt:Date.now(),handlerMessageId:String(message.id||'')});
+        save();if(panel.classList.contains('open')&&activeTab==='tickety')render('tickety');
     }
 
     function captureGlobalStatusMessage(payload) {
@@ -1460,6 +1500,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
             return false;
         }
         try {
+            globalStatusDispatcher.subscribe('MESSAGE_CREATE', captureTicketHandlerMessage);
             globalStatusDispatcher.subscribe('MESSAGE_CREATE', captureGlobalStatusMessage);
             globalStatusMonitorAttached = true;
             console.log('[super_discord] global MESSAGE_CREATE status monitoring attached.');
