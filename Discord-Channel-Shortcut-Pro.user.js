@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.13.0';
+    const VERSION = '1.14.0';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -1026,6 +1026,27 @@
             if (panel.classList.contains('open')) renderAll();
         }
     }
+    function statusMessageIdentity(entry) {
+        return entry?.guild && entry?.channelId && entry?.messageId
+            ? String(entry.guild)+':'+String(entry.channelId)+':'+String(entry.messageId)
+            : String(entry?.key || '');
+    }
+    function upsertStatusMessage(record) {
+        const identity=statusMessageIdentity(record);
+        if(!identity) return false;
+        const matches=data.statusUpdates.filter(entry=>statusMessageIdentity(entry)===identity);
+        const existing=matches.shift() || null;
+        // Remove any historical duplicate copies of this same Discord message.
+        for(const duplicate of matches){data.statusUpdates.splice(data.statusUpdates.indexOf(duplicate),1);}
+        if(existing){
+            const changed=existing.status!==record.status || existing.content!==record.content || existing.author!==record.author ||
+                existing.channelName!==record.channelName;
+            Object.assign(existing,record,{detectedAt:existing.detectedAt||record.detectedAt});
+            return changed || matches.length>0;
+        }
+        data.statusUpdates.unshift(record);
+        return true;
+    }
     function scanClientStatusMessages() {
         const route=currentRoute();
         if(!route) return;
@@ -1036,28 +1057,28 @@
             const ids=raw.match(/chat-messages-(\d+)-(\d+)/);
             if(!ids) continue;
             const channelId=ids[1], messageId=ids[2];
-            const roleTagged=[...node.querySelectorAll('[class*="roleMention"]')].some(el=>/@Dispute\s+Team/i.test(el.textContent||''));
-            if(!roleTagged) continue;
-            const contentNode=node.querySelector('[id^="message-content-"]')||node.querySelector('[class*="messageContent"]');
-            const content=(contentNode?.innerText||contentNode?.textContent||'').replace(/\s+/g,' ').trim();
+            // A reply contains the quoted message's content node too. Only inspect
+            // the content node whose ID belongs to this article's own message ID.
+            const contentNode=[...node.querySelectorAll('[id^="message-content-"]')]
+                .find(el=>el.id==='message-content-'+messageId && !el.closest('[id^="message-reply-context-"]'));
+            if(!contentNode) continue;
+            const content=(contentNode.innerText||contentNode.textContent||'').replace(/\s+/g,' ').trim();
             if(!content) continue;
+            const roleTagged=[...contentNode.querySelectorAll('[class*="roleMention"]')]
+                .some(el=>/@Dispute\s+Team/i.test(el.textContent||''));
+            if(!roleTagged) continue;
             let status=null;
             if(/\b(?:STOPPED|STOPED|STOP)\b/i.test(content)) status='stopped';
             else if(/\b(?:PAUSED|PAUSE)\b/i.test(content)) status='paused';
             else if(/\b(?:CONTINUED|CONTINUE)\b/i.test(content)) status='continued';
             if(!status) continue;
             const key=String(route.guild)+':'+channelId+':'+messageId;
-            const author=(node.querySelector('[id^="message-username-"]')?.textContent||node.querySelector('[class*="username"]')?.textContent||'Unknown sender').trim();
+            const author=(node.querySelector('[id^="message-username-'+messageId+'"]')?.textContent||'Unknown sender').trim();
             const timeNode=node.querySelector('time[datetime]');
             const parsedTime=timeNode?.dateTime?Date.parse(timeNode.dateTime):NaN;
             const timestamp=Number.isFinite(parsedTime)?parsedTime:Date.now();
-            const existing=data.statusUpdates.find(entry=>entry.key===key);
-            const record={key,guild:route.guild,channelId,messageId,channelName:channelName(),author,status,content,clientName:extractClientName(content),timestamp,detectedAt:existing?.detectedAt||Date.now()};
-            if(!existing || existing.status!==status || existing.content!==content || existing.author!==author){
-                if(existing) Object.assign(existing,record);
-                else data.statusUpdates.unshift(record);
-                changed=true;
-            }
+            const record={key,guild:route.guild,channelId,messageId,channelName:channelName(),author,status,content,clientName:extractClientName(content),timestamp,detectedAt:Date.now()};
+            changed=upsertStatusMessage(record)||changed;
         }
         if(changed){data.statusUpdates=data.statusUpdates.slice(0,1000);save();if(panel.classList.contains('open')&&activeTab==='status')renderStatus();}
     }
@@ -1164,7 +1185,6 @@
         if (!status) return;
 
         const key = guildId + ':' + channelId + ':' + messageId;
-        const existing = data.statusUpdates.find(entry => entry.key === key);
         const author = message.author?.global_name || message.author?.username || 'Unknown sender';
         const parsedTime = Date.parse(message.timestamp || '');
         const timestamp = Number.isFinite(parsedTime) ? parsedTime : discordCreatedAt(messageId) || Date.now();
@@ -1173,14 +1193,9 @@
         const record = {
             key, guild: guildId, channelId, messageId,
             channelName: resolvedChannelName, author, status, content, clientName: extractClientName(content), timestamp,
-            detectedAt: existing?.detectedAt || Date.now()
+            detectedAt: Date.now()
         };
-        if (existing) {
-            if (existing.status === status && existing.content === content && existing.author === author) return;
-            Object.assign(existing, record);
-        } else {
-            data.statusUpdates.unshift(record);
-        }
+        if (!upsertStatusMessage(record)) return;
         data.statusUpdates = data.statusUpdates.slice(0, 1000);
         save();
         if (panel.classList.contains('open') && activeTab === 'status') renderStatus();
