@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.26.1
+// @version      1.26.2
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.26.0';
+    const VERSION = '1.26.2';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -30,6 +30,7 @@
     data.tickety = Array.isArray(data.tickety) ? data.tickety : [];
     data.history = Array.isArray(data.history) ? data.history : [];
     data.statusUpdates = Array.isArray(data.statusUpdates) ? data.statusUpdates : [];
+    data.excludedStatusUsers = Array.isArray(data.excludedStatusUsers) ? data.excludedStatusUsers : ['danlandicho','illoisa17_11843','liberthy','thor020132','eva022947','doreso999','jheamarie','khiel0801_40465','ghen0450'];
     // Existing saved status entries predate read tracking; treat them as already read.
     for (const entry of data.statusUpdates) if (typeof entry.read !== 'boolean') entry.read = true;
     data.position = data.position || { left: window.innerWidth - 74, top: window.innerHeight - 74 };
@@ -456,7 +457,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
     root.id = 'dcsp-root';
     root.innerHTML = `
       <div id="dcsp-panel">
-        <div class="dcsp-header"><span>SUPER DISCORD SHORTCUTS</span><div class="dcsp-header-actions"><span class="dcsp-user-name" id="dcsp-user-name" title="Discord account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"/></svg><span id="dcsp-user-name-text">Discord User</span></span><div class="dcsp-menu-wrap"><button type="button" class="dcsp-menu-toggle" id="dcsp-menu-toggle" aria-label="Open database menu" aria-expanded="false" title="Database options"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div class="dcsp-header-actions-menu" id="dcsp-header-actions-menu"><button type="button" class="dcsp-action" id="dcsp-load-db">Load Database</button><button type="button" class="dcsp-action" id="dcsp-db-reconnect" title="Reconnect the saved database file">Reconnect</button><button type="button" class="dcsp-action" id="dcsp-set-location" title="Choose a JSON file or a folder for automatic database saving">Set Save Location</button><button type="button" class="dcsp-action" id="dcsp-export">Export DB</button><button type="button" class="dcsp-action" id="dcsp-import">Import DB</button><button type="button" class="dcsp-action" id="dcsp-restore-backup">Restore Safety Backup</button><button type="button" class="dcsp-action" id="dcsp-db-health">Database Health</button><input id="dcsp-import-file" type="file" accept="application/json,.json" hidden></div></div></div></div>
+        <div class="dcsp-header"><span>SUPER DISCORD SHORTCUTS</span><div class="dcsp-header-actions"><span class="dcsp-user-name" id="dcsp-user-name" title="Discord account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"/></svg><span id="dcsp-user-name-text">Discord User</span></span><div class="dcsp-menu-wrap"><button type="button" class="dcsp-menu-toggle" id="dcsp-menu-toggle" aria-label="Open database menu" aria-expanded="false" title="Database options"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div class="dcsp-header-actions-menu" id="dcsp-header-actions-menu"><button type="button" class="dcsp-action" id="dcsp-load-db">Load Database</button><button type="button" class="dcsp-action" id="dcsp-db-reconnect" title="Reconnect the saved database file">Reconnect</button><button type="button" class="dcsp-action" id="dcsp-set-location" title="Choose a JSON file or a folder for automatic database saving">Set Save Location</button><button type="button" class="dcsp-action" id="dcsp-export">Export DB</button><button type="button" class="dcsp-action" id="dcsp-import">Import DB</button><button type="button" class="dcsp-action" id="dcsp-restore-backup">Restore Safety Backup</button><button type="button" class="dcsp-action" id="dcsp-exclusion-settings">Client Status Exclusions</button><button type="button" class="dcsp-action" id="dcsp-db-health">Database Health</button><input id="dcsp-import-file" type="file" accept="application/json,.json" hidden></div></div></div></div>
         <div class="dcsp-db-inline-wrap"><span id="dcsp-db-inline" data-state="checking">CHECKING…</span></div>
         <div class="dcsp-tabs" role="tablist">
           <button class="dcsp-tab active" id="dcsp-tab-channels" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg><span>Channels</span></button>
@@ -512,6 +513,48 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
     const toggle = root.querySelector('#dcsp-toggle');
     const menuToggle = root.querySelector('#dcsp-menu-toggle');
     const headerMenu = root.querySelector('#dcsp-header-actions-menu');
+    root.querySelector('#dcsp-exclusion-settings').addEventListener('click', () => openStatusExclusionSettings());
+    function openStatusExclusionSettings() {
+        let overlay = root.querySelector('#dcsp-exclusion-overlay');
+        if (overlay) overlay.remove();
+        overlay = document.createElement('div');
+        overlay.id = 'dcsp-exclusion-overlay';
+        Object.assign(overlay.style,{position:'fixed',inset:'0',zIndex:'2147483647',background:'rgba(0,0,0,.72)',display:'flex',alignItems:'center',justifyContent:'center',padding:'18px',boxSizing:'border-box'});
+        const modal = document.createElement('div');
+        Object.assign(modal.style,{width:'min(440px,100%)',maxHeight:'min(620px,90vh)',overflow:'auto',background:'#22252d',color:'#edf0f7',border:'1px solid #454b59',borderRadius:'12px',padding:'18px',boxShadow:'0 18px 55px rgba(0,0,0,.55)',font:'13px Arial,sans-serif'});
+        const heading=document.createElement('div'); heading.textContent='Client Status Exclusions'; Object.assign(heading.style,{fontSize:'16px',fontWeight:'700',marginBottom:'8px'});
+        const note=document.createElement('div'); note.textContent='Messages from these Discord usernames or numeric user IDs will be ignored by STOP, PAUSE, and CONTINUE detection. Enter a username (with or without @) or a user ID.'; Object.assign(note.style,{color:'#aeb5c4',lineHeight:'1.5',marginBottom:'14px'});
+        const form=document.createElement('div'); Object.assign(form.style,{display:'flex',gap:'8px',marginBottom:'14px'});
+        const input=document.createElement('input'); input.type='text'; input.placeholder='Username or numeric user ID'; Object.assign(input.style,{minWidth:'0',flex:'1',padding:'10px',borderRadius:'7px',border:'1px solid #555d6d',background:'#171a20',color:'#fff',outline:'none'});
+        const add=document.createElement('button'); add.type='button'; add.textContent='Add'; Object.assign(add.style,{padding:'0 14px',borderRadius:'7px',border:'1px solid #59677f',background:'#35445d',color:'#fff',cursor:'pointer'});
+        form.append(input,add);
+        const list=document.createElement('div'); Object.assign(list.style,{display:'flex',flexDirection:'column',gap:'7px'});
+        const footer=document.createElement('div'); Object.assign(footer.style,{display:'flex',justifyContent:'flex-end',marginTop:'16px'});
+        const close=document.createElement('button'); close.type='button'; close.textContent='Done'; Object.assign(close.style,{padding:'9px 16px',borderRadius:'7px',border:'1px solid #59677f',background:'#35445d',color:'#fff',cursor:'pointer'});
+        footer.append(close); modal.append(heading,note,form,list,footer); overlay.append(modal); root.append(overlay);
+        function renderList(){
+            list.replaceChildren();
+            if(!data.excludedStatusUsers.length){const empty=document.createElement('div');empty.textContent='No excluded senders.';empty.style.color='#aeb5c4';list.append(empty);return;}
+            data.excludedStatusUsers.forEach((value,index)=>{
+                const row=document.createElement('div');Object.assign(row.style,{display:'flex',alignItems:'center',justifyContent:'space-between',gap:'10px',padding:'9px 10px',border:'1px solid #3c424e',borderRadius:'7px',background:'#292d37'});
+                const label=document.createElement('span');label.textContent=value;label.style.overflowWrap='anywhere';
+                const remove=document.createElement('button');remove.type='button';remove.textContent='Remove';Object.assign(remove.style,{border:'1px solid #655052',background:'#3a292c',color:'#f0c6c9',borderRadius:'6px',padding:'6px 9px',cursor:'pointer'});
+                remove.addEventListener('click',()=>{data.excludedStatusUsers.splice(index,1);save();renderList();});
+                row.append(label,remove);list.append(row);
+            });
+        }
+        function addEntry(){
+            const value=input.value.trim().replace(/^@+/,'');
+            if(!value){showToast('Enter a username or user ID.','error');return;}
+            if(!/^[\w.]{2,32}$/.test(value) && !/^\d{17,20}$/.test(value)){showToast('Enter a valid Discord username or numeric user ID.','error');return;}
+            const normalized=normalizeDiscordUsername(value);
+            if(data.excludedStatusUsers.some(item=>normalizeDiscordUsername(item)===normalized)){showToast('That sender is already excluded.','error');return;}
+            data.excludedStatusUsers.push(/^\d{17,20}$/.test(value)?value:normalized);save();input.value='';renderList();
+        }
+        add.addEventListener('click',addEntry);input.addEventListener('keydown',event=>{if(event.key==='Enter')addEntry();});
+        const dismiss=()=>overlay.remove();close.addEventListener('click',dismiss);overlay.addEventListener('click',event=>{if(event.target===overlay)dismiss();});
+        renderList();input.focus();
+    }
     const closeHeaderMenu = () => {
         headerMenu.classList.remove('open');
         menuToggle.setAttribute('aria-expanded','false');
@@ -1297,20 +1340,17 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
             if (panel.classList.contains('open')) renderAll();
         }
     }
-    // Dispute Team accounts are excluded from client-status detection.
-    const disputeTeamUsernames = new Set([
-        'danlandicho','illoisa17_11843','liberthy','thor020132','eva022947',
-        'doreso999','jheamarie','khiel0801_40465','ghen0450'
-    ]);
+    // Exclusions are editable in the burger-menu settings and saved with the database.
     const disputeTeamAuthorIds = new Set();
     function normalizeDiscordUsername(value) {
         return String(value || '').trim().replace(/^@+/, '').replace(/[.,!?;:]+$/, '').toLowerCase();
     }
-    function isDisputeTeamAuthor(author) {
+    function isExcludedStatusAuthor(author) {
         if (!author || typeof author !== 'object') return false;
         const username = normalizeDiscordUsername(author.username || author.user?.username);
         const userId = String(author.id || author.user?.id || '');
-        if (username && disputeTeamUsernames.has(username)) {
+        const excluded = data.excludedStatusUsers.map(normalizeDiscordUsername);
+        if ((username && excluded.includes(username)) || (userId && data.excludedStatusUsers.includes(userId))) {
             if (userId) disputeTeamAuthorIds.add(userId);
             return true;
         }
@@ -1356,7 +1396,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
             const content=(contentNode.innerText||contentNode.textContent||'').replace(/\s+/g,' ').trim();
             if(!content) continue;
             const authorId = String(node.getAttribute('data-author-id') || node.querySelector('[data-author-id]')?.getAttribute('data-author-id') || '');
-            if(authorId && disputeTeamAuthorIds.has(authorId)) continue;
+            if(authorId && (disputeTeamAuthorIds.has(authorId) || data.excludedStatusUsers.includes(authorId))) continue;
             let status=null;
             if(/\b(?:STOPPED|STOPED|STOP)\b/i.test(content)) status='stopped';
             else if(/\b(?:PAUSED|PAUSE)\b/i.test(content)) status='paused';
@@ -1481,7 +1521,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         const channelId = String(message.channel_id || message.channelId || event.channel_id || event.channelId || '');
         const messageId = String(message.id || message.message_id || '');
         if (!channelId || !messageId) { globalStatusDiagnostics.ignored++; return false; }
-        if (isDisputeTeamAuthor(message.author)) { globalStatusDiagnostics.ignored++; return false; }
+        if (isExcludedStatusAuthor(message.author)) { globalStatusDiagnostics.ignored++; return false; }
         const content = String(message.content || '').replace(/\s+/g, ' ').trim();
         const status = getStatusFromContent(content);
         if (!status) { globalStatusDiagnostics.ignored++; return false; }
@@ -1522,7 +1562,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         if (!message || !Array.isArray(message.mentions) || !message.mentions.length) return false;
         const matchedMembers = message.mentions.filter(member => {
             const username = normalizeDiscordUsername(member?.username || member?.user?.username);
-            return username && disputeTeamUsernames.has(username);
+            return username && data.excludedStatusUsers.map(normalizeDiscordUsername).includes(username);
         });
         if (!matchedMembers.length) return false;
         const channelId = String(message.channel_id || message.channelId || payload?.channel_id || payload?.channelId || '');
