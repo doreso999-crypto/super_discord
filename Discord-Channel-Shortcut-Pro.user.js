@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.25.1
+// @version      1.25.2
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.25.1';
+    const VERSION = '1.25.2';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -39,6 +39,8 @@
     let fileWriteQueue = Promise.resolve();
     let databaseReady = Promise.resolve();
     const DB_HANDLE_KEY='database'; const BACKUP_KEY='dcsp_v1_safety_backup'; let lastBackupAt=null;
+    let lastBackupAttemptAt=0;
+    try { const priorBackup=JSON.parse(localStorage.getItem(BACKUP_KEY)||'null'); if (priorBackup?.createdAt && Number.isFinite(Date.parse(priorBackup.createdAt))) lastBackupAt=priorBackup.createdAt; } catch {}
 function createSafetyBackup(reason){try{const snap={createdAt:new Date().toISOString(),reason,data:JSON.parse(JSON.stringify(data))};localStorage.setItem(BACKUP_KEY,JSON.stringify(snap));lastBackupAt=snap.createdAt;return true;}catch(e){console.error(e);return false;}}
 function databaseHealth(){const issues=[];for(const k of ['channels','tickety','history','statusUpdates'])if(!Array.isArray(data[k]))issues.push(k+' is not an array');let backupAvailable=false;try{backupAvailable=!!localStorage.getItem(BACKUP_KEY);}catch{}return{issues,backupAvailable,lastBackupAt};}
 function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(BACKUP_KEY)||'null');}catch{}if(!validDatabase(p?.data)){showToast('No valid safety backup is available.','error');return;}if(!confirm('Restore safety backup from '+p.createdAt+'? Current data will be replaced.'))return;data={...p.data,channels:p.data.channels,tickety:p.data.tickety,history:Array.isArray(p.data.history)?p.data.history:[],statusUpdates:Array.isArray(p.data.statusUpdates)?p.data.statusUpdates:[],position:p.data.position||data.position};applyPosition();save();renderAll();showToast('Safety backup restored.');}
@@ -69,7 +71,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         });
         db.close(); return value;
     }
-    const validDatabase = value => !!value && Array.isArray(value.channels) && Array.isArray(value.tickety) && (value.history === undefined || Array.isArray(value.history));
+    const validDatabase = value => !!value && typeof value === 'object' && !Array.isArray(value) && Array.isArray(value.channels) && Array.isArray(value.tickety) && (value.history === undefined || Array.isArray(value.history)) && (value.statusUpdates === undefined || Array.isArray(value.statusUpdates));
     const databasePayload = () => ({app:'Super Discord',schemaVersion:1,exportedAt:new Date().toISOString(),data});
     async function writeExternalDatabase() {
         if (!localFileHandle) { externalDatabaseDirty = true; setDatabaseStatus('disconnected', 'changes saved in browser only'); return false; }
@@ -152,6 +154,11 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         updateNotificationIndicators();
         try {
             localStorage.setItem(KEY, JSON.stringify(data));
+            const now=Date.now();
+            if ((!lastBackupAt || now-Date.parse(lastBackupAt)>30*60*1000) && now-lastBackupAttemptAt>30*60*1000) {
+                lastBackupAttemptAt=now;
+                createSafetyBackup('automatic-periodic');
+            }
         } catch (error) {
             console.error('[super_discord] local cache write failed:',error);
             statusMessage('WARNING: browser backup failed — export your database immediately');
