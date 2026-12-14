@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.25.0
+// @version      1.25.1
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.25.0';
+    const VERSION = '1.25.1';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -948,7 +948,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         const term=String(query ?? '').trim();
         container.replaceChildren();
         if(!term){container.textContent=source;return;}
-        const escaped=term.replace(/[.*+?^${}()|[\]\\]/g,'\\    function statusDayKey(timestamp) {');
+        const escaped=term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
         let expression;
         try { expression=new RegExp(escaped,'gi'); } catch (_) { container.textContent=source; return; }
         let cursor=0, match;
@@ -1560,7 +1560,8 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
                 const nextUnread = hasBadge;
                 if (!!entry.mentioned !== nextMentioned) { entry.mentioned = nextMentioned; changed = true; }
                 if (!!entry.unread !== nextUnread) { entry.unread = nextUnread; changed = true; }
-                if (entry.activity) { entry.activity = false; changed = true; }
+                // Preserve independently detected activity; a missing sidebar badge
+                // does not prove that the user has handled a new message.
             }
         }
         if (changed) {
