@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.24.2
+// @version      1.24.3
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.24.2';
+    const VERSION = '1.24.3';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -239,8 +239,7 @@
         #dcsp-toast[data-type="error"]{border-color:rgba(235,91,101,.5);background:#451f25;color:#ffd1d4}
         #dcsp-toast.visible{opacity:1;visibility:visible;transform:translate(-50%,0)}
         #dcsp-root{position:static;z-index:999999;width:0;height:0}
-        #dcsp-launcher-slot{display:flex;align-items:center;justify-content:center;width:48px;height:48px;min-height:48px;margin:0;padding:0;flex:0 0 48px;}
-        #dcsp-toggle{position:relative;z-index:1000001;display:flex;align-items:center;justify-content:center;width:40px;height:40px;margin:0;border:2px solid #f2cf45;border-radius:13px;background:#2463eb;color:#fff;font-size:21px;font-weight:600;cursor:pointer;box-shadow:0 4px 16px rgba(20,83,210,.38),0 0 0 1px rgba(242,207,69,.18);touch-action:manipulation;transition:background .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease}
+        #dcsp-toggle{position:fixed;left:0;top:0;z-index:1000001;display:flex;align-items:center;justify-content:center;width:48px;height:48px;margin:0;border:2px solid #f2cf45;border-radius:13px;background:#2463eb;color:#fff;font-size:21px;font-weight:600;cursor:pointer;box-shadow:0 4px 16px rgba(20,83,210,.38),0 0 0 1px rgba(242,207,69,.18);touch-action:none;user-select:none;-webkit-user-select:none;transition:background .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease}
         #dcsp-toggle:hover{background:#3475ff;border-color:#ffe36a;transform:translateY(-1px);box-shadow:0 7px 20px rgba(20,83,210,.48),0 0 0 2px rgba(242,207,69,.12)}
         #dcsp-toggle:active{transform:scale(.96)}
         .dcsp-notification-dot{position:absolute;top:-4px;right:-4px;width:10px;height:10px;border:0;border-radius:50%;background:#ff3b45;box-shadow:none;display:none;pointer-events:none}
@@ -454,12 +453,6 @@
         </section>
       </div>
       <button id="dcsp-toggle" title="Channel Shortcuts"><span id="dcsp-toggle-label">#</span><span class="dcsp-notification-dot" id="dcsp-floating-notification" aria-label="Unread activity or mention"></span></button>`;
-    const launcherSlot = document.createElement('div');
-    launcherSlot.id = 'dcsp-launcher-slot';
-    launcherSlot.setAttribute('data-dcsp-launcher-slot','true');
-    const launcherLabel = document.createElement('span');
-    launcherLabel.textContent = 'Super Discord';
-    launcherLabel.style.cssText = 'position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0';
     const backdrop = document.createElement('div');
     backdrop.id = 'dcsp-backdrop';
     backdrop.setAttribute('aria-hidden','true');
@@ -467,18 +460,6 @@
     document.body.appendChild(root);
     const launcherButton = root.querySelector('#dcsp-toggle');
     launcherButton.setAttribute('aria-label','Open Super Discord');
-    launcherButton.prepend(launcherLabel);
-    launcherSlot.appendChild(launcherButton);
-    function mountLauncherAboveHome() {
-        const home = document.querySelector('[data-list-id="guildsnav"] [data-guilds-bar-home="true"]');
-        const parent = home?.parentElement;
-        if (!parent) return false;
-        if (launcherSlot.parentElement !== parent || launcherSlot.nextElementSibling !== home) {
-            parent.insertBefore(launcherSlot,home);
-        }
-        return true;
-    }
-    mountLauncherAboveHome();
     const status = document.createElement('div');
     status.id = 'dcsp-status'; status.textContent = 'super_discord is running · v' + VERSION;
     document.body.appendChild(status);
@@ -492,7 +473,6 @@
         if (!backdrop.isConnected) document.body.appendChild(backdrop);
         if (!root.isConnected) document.body.appendChild(root);
         if (!status.isConnected) document.body.appendChild(status);
-        mountLauncherAboveHome();
     });
     mountObserver.observe(document.documentElement, {subtree:true, childList:true});
 
@@ -699,10 +679,55 @@
     });
 
     function applyPosition() {
-        // Launcher is docked above Discord's Home/DM icon; legacy drag coordinates are retained but no longer applied.
-        data.position = data.position || {left:0,top:0};
+        const saved = data.position && Number.isFinite(Number(data.position.left)) && Number.isFinite(Number(data.position.top))
+            ? data.position : {left:window.innerWidth - 74,top:window.innerHeight - 74};
+        const maxLeft = Math.max(8,window.innerWidth - 56);
+        const maxTop = Math.max(8,window.innerHeight - 56);
+        data.position = {
+            left:Math.max(8,Math.min(Number(saved.left),maxLeft)),
+            top:Math.max(8,Math.min(Number(saved.top),maxTop))
+        };
+        toggle.style.left = data.position.left + 'px';
+        toggle.style.top = data.position.top + 'px';
+        toggle.style.right = 'auto';
+        toggle.style.bottom = 'auto';
     }
     applyPosition();
+    let launcherDrag = null;
+    let suppressLauncherClick = false;
+    toggle.addEventListener('pointerdown',event=>{
+        if(event.button !== 0) return;
+        launcherDrag = {pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,left:data.position.left,top:data.position.top,moved:false};
+        toggle.setPointerCapture(event.pointerId);
+    });
+    toggle.addEventListener('pointermove',event=>{
+        if(!launcherDrag || event.pointerId !== launcherDrag.pointerId) return;
+        const dx=event.clientX-launcherDrag.startX, dy=event.clientY-launcherDrag.startY;
+        if(!launcherDrag.moved && Math.hypot(dx,dy)<5) return;
+        launcherDrag.moved=true;
+        suppressLauncherClick=true;
+        data.position.left=launcherDrag.left+dx;
+        data.position.top=launcherDrag.top+dy;
+        applyPosition();
+    });
+    const finishLauncherDrag=event=>{
+        if(!launcherDrag || event.pointerId !== launcherDrag.pointerId) return;
+        const moved=launcherDrag.moved;
+        launcherDrag=null;
+        if(moved) {
+            save();
+            setTimeout(()=>{suppressLauncherClick=false;},0);
+        }
+    };
+    toggle.addEventListener('pointerup',finishLauncherDrag);
+    toggle.addEventListener('pointercancel',finishLauncherDrag);
+    toggle.addEventListener('click',event=>{
+        if(suppressLauncherClick) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            suppressLauncherClick=false;
+        }
+    },true);
     function positionPanel() {
         if (!panel.classList.contains('open')) return;
         // Keep a consistent 5% border of Discord visible around the expanded panel.
@@ -1533,7 +1558,7 @@
         });
     }
 
-    window.addEventListener('resize',()=>{mountLauncherAboveHome();positionPanel();});
+    window.addEventListener('resize',()=>{applyPosition();positionPanel();});
     window.addEventListener('scroll',positionPanel,true);
     console.log('[super_discord] v'+VERSION+' loaded successfully.');
     } catch (error) {
