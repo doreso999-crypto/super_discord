@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.24.9
+// @version      1.25.0
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.24.9';
+    const VERSION = '1.25.0';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -1467,7 +1467,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
             detectedAt: Date.now(), source
         };
         if (!upsertStatusMessage(record)) return false;
-        data.statusUpdates = data.statusUpdates.slice(0, 1000);
+        
         save();
         globalStatusDiagnostics.captured++;
         if (panel.classList.contains('open') && activeTab === 'status') renderStatus();
