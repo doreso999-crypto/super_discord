@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.11.0
+// @version      1.12.0
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.11.0';
+    const VERSION = '1.12.0';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -351,6 +351,36 @@
         .dcsp-header-actions .dcsp-action{border-radius:6px;padding:7px 10px}
         .dcsp-add{margin:10px 12px 12px;padding:11px;border-radius:7px}
         .dcsp-notification-dot{border:0;box-shadow:none}
+
+        /* Expanded workspace: 5% breathing room around the panel and larger typography. */
+        #dcsp-panel{border-radius:12px}
+        .dcsp-header{padding:19px 24px;font-size:17px}
+        .dcsp-header-actions .dcsp-action{font-size:14px;padding:10px 13px}
+        .dcsp-db-inline-wrap{padding:11px 20px;font-size:13px}
+        #dcsp-db-inline{font-size:13px}
+        #dcsp-db-reconnect{font-size:12px;padding:7px 11px}
+        .dcsp-tabs{gap:7px;padding:16px 20px 0}
+        .dcsp-tab{font-size:16px;padding:14px 15px 16px}
+        .dcsp-toolbar{gap:11px;padding:18px 20px}
+        .dcsp-search,.dcsp-sort{font-size:15px;padding:13px 15px}
+        .dcsp-list{padding:0 20px 18px}
+        .dcsp-item{gap:15px;padding:16px 17px;margin-bottom:9px}
+        .dcsp-name{font-size:16px}
+        .dcsp-status-client{font-size:18px}
+        .dcsp-status-sender{font-size:13px}
+        .dcsp-status-message{font-size:14px;line-height:1.6}
+        .dcsp-status-meta{font-size:12px}
+        .dcsp-status-kind{font-size:12px;padding:5px 8px}
+        .dcsp-empty{font-size:15px;padding:24px}
+        .dcsp-add{font-size:15px;padding:14px;margin:12px 20px 18px}
+        @media(max-width:700px){
+            .dcsp-header{align-items:flex-start;gap:12px;flex-wrap:wrap}
+            .dcsp-header-actions{flex-wrap:wrap}
+            .dcsp-tabs{padding-left:10px;padding-right:10px;gap:2px}
+            .dcsp-tab{font-size:13px;padding-left:6px;padding-right:6px}
+            .dcsp-toolbar{padding:12px;gap:8px}
+            .dcsp-list{padding-left:12px;padding-right:12px}
+        }
     `);
 
     const root = document.createElement('div');
@@ -579,14 +609,18 @@
     applyPosition();
     function positionPanel() {
         if (!panel.classList.contains('open')) return;
-        const rect = toggle.getBoundingClientRect(), margin = 10, gap = 12;
-        const width = Math.min(840, window.innerWidth - margin * 2);
-        const height = Math.min(Math.round(window.innerHeight * 0.8), window.innerHeight - margin * 2);
-        const preferredTop = rect.bottom + gap;
-        const top = Math.max(margin, Math.min(preferredTop, window.innerHeight - height - margin));
-        panel.style.width = width + 'px'; panel.style.height = height + 'px'; panel.style.maxHeight = height + 'px';
-        panel.style.left = Math.max(margin, Math.min(rect.right - width, window.innerWidth - width - margin)) + 'px';
-        panel.style.top = top + 'px'; panel.style.bottom = 'auto';
+        // Keep a consistent 5% border of Discord visible around the expanded panel.
+        const marginX = Math.max(12, Math.round(window.innerWidth * 0.05));
+        const marginY = Math.max(12, Math.round(window.innerHeight * 0.05));
+        const width = Math.max(320, window.innerWidth - marginX * 2);
+        const height = Math.max(320, window.innerHeight - marginY * 2);
+        panel.style.width = width + 'px';
+        panel.style.height = height + 'px';
+        panel.style.maxHeight = height + 'px';
+        panel.style.left = marginX + 'px';
+        panel.style.top = marginY + 'px';
+        panel.style.right = 'auto';
+        panel.style.bottom = 'auto';
     }
     function expand() { panel.classList.add('open'); backdrop.classList.add('open'); root.querySelector('#dcsp-toggle-label').textContent = '×'; renderAll(); requestAnimationFrame(positionPanel); }
     function collapse() { panel.classList.remove('open'); backdrop.classList.remove('open'); root.querySelector('#dcsp-toggle-label').textContent = '#'; }
