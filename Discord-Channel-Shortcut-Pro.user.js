@@ -1299,6 +1299,20 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
     }
     // Explicit sender exclusions for status detection only.
     const excludedStatusAuthorIds = new Set(['1405873637378228301']);
+    const excludedStatusAuthorNames = new Set(['dominic']);
+    function isExcludedStatusAuthor(id, name) {
+        const normalizedName = normalizeDiscordUsername(name);
+        return (id && excludedStatusAuthorIds.has(String(id))) ||
+            (normalizedName && excludedStatusAuthorNames.has(normalizedName));
+    }
+    // Remove previously captured status entries from the excluded sender as well.
+    const statusCountBeforeExclusion = data.statusUpdates.length;
+    data.statusUpdates = data.statusUpdates.filter(entry =>
+        !isExcludedStatusAuthor(entry.authorId || '', entry.author || '')
+    );
+    if (data.statusUpdates.length !== statusCountBeforeExclusion) {
+        try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (error) { console.warn('[super_discord] could not persist excluded status cleanup:', error); }
+    }
     // Dispute Team roster is used only to identify mentions in Activities.
     const disputeTeamUsernames = new Set(['danlandicho','illoisa17_11843','liberthy','thor020132','eva022947','doreso999','jheamarie','khiel0801_40465','ghen0450']);
     function normalizeDiscordUsername(value) {
@@ -1343,21 +1357,22 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
             if(!contentNode) continue;
             const content=(contentNode.innerText||contentNode.textContent||'').replace(/\s+/g,' ').trim();
             if(!content) continue;
-            const avatarSrc = node.querySelector('img.avatar')?.getAttribute('src') || '';
+            const author=(node.querySelector('[id^="message-username-'+messageId+'"]')?.textContent||'Unknown sender').trim();
+            const avatar = node.querySelector('img[src*="/avatars/"], img[srcset*="/avatars/"], img.avatar');
+            const avatarSrc = [avatar?.getAttribute('src'), avatar?.getAttribute('srcset'), avatar?.currentSrc].filter(Boolean).join(' ');
             const avatarMatch = avatarSrc.match(/\/avatars\/(\d+)\//);
             const authorId = String(node.getAttribute('data-author-id') || node.querySelector('[data-author-id]')?.getAttribute('data-author-id') || avatarMatch?.[1] || '');
-            if (authorId && excludedStatusAuthorIds.has(authorId)) continue;
+            if (isExcludedStatusAuthor(authorId, author)) continue;
             let status=null;
             if(/\b(?:STOPPED|STOPED|STOP)\b/i.test(content)) status='stopped';
             else if(/\b(?:PAUSED|PAUSE)\b/i.test(content)) status='paused';
             else if(/\b(?:CONTINUED|CONTINUE)\b/i.test(content)) status='continued';
             if(!status) continue;
             const key=String(route.guild)+':'+channelId+':'+messageId;
-            const author=(node.querySelector('[id^="message-username-'+messageId+'"]')?.textContent||'Unknown sender').trim();
             const timeNode=node.querySelector('time[datetime]');
             const parsedTime=timeNode?.dateTime?Date.parse(timeNode.dateTime):NaN;
             const timestamp=Number.isFinite(parsedTime)?parsedTime:Date.now();
-            const record={key,guild:route.guild,channelId,messageId,channelName:channelName(),author,status,content,timestamp,detectedAt:Date.now()};
+            const record={key,guild:route.guild,channelId,messageId,channelName:channelName(),author,authorId,status,content,timestamp,detectedAt:Date.now()};
             changed=upsertStatusMessage(record)||changed;
         }
         if(changed){save();if(panel.classList.contains('open')&&activeTab==='status')renderStatus();}
@@ -1472,7 +1487,9 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         const messageId = String(message.id || message.message_id || '');
         if (!channelId || !messageId) { globalStatusDiagnostics.ignored++; return false; }
         const authorId = String(message.author?.id || message.author_id || '');
-        if (authorId && excludedStatusAuthorIds.has(authorId)) { globalStatusDiagnostics.ignored++; return false; }
+        const author = message.author?.global_name || message.author?.globalName ||
+            message.author?.username || message.author?.name || 'Unknown sender';
+        if (isExcludedStatusAuthor(authorId, author)) { globalStatusDiagnostics.ignored++; return false; }
         const content = String(message.content || '').replace(/\s+/g, ' ').trim();
         const status = getStatusFromContent(content);
         if (!status) { globalStatusDiagnostics.ignored++; return false; }
@@ -1481,8 +1498,6 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
 
         globalStatusDiagnostics.parsed++;
         const key = guildId + ':' + channelId + ':' + messageId;
-        const author = message.author?.global_name || message.author?.globalName ||
-            message.author?.username || message.author?.name || 'Unknown sender';
         const parsedTime = Date.parse(message.timestamp || message.edited_timestamp || '');
         const timestamp = Number.isFinite(parsedTime) ? parsedTime : discordCreatedAt(messageId) || Date.now();
         const route = currentRoute();
@@ -1496,7 +1511,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         if (!resolvedChannelName) resolvedChannelName = 'Channel ' + channelId;
         const record = {
             key, guild: guildId, channelId, messageId,
-            channelName: resolvedChannelName, author, status, content, timestamp,
+            channelName: resolvedChannelName, author, authorId, status, content, timestamp,
             detectedAt: Date.now(), source
         };
         if (!upsertStatusMessage(record)) return false;
