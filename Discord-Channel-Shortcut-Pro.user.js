@@ -30,6 +30,8 @@
     data.tickety = Array.isArray(data.tickety) ? data.tickety : [];
     data.history = Array.isArray(data.history) ? data.history : [];
     data.statusUpdates = Array.isArray(data.statusUpdates) ? data.statusUpdates : [];
+    // Existing saved status entries predate read tracking; treat them as already read.
+    for (const entry of data.statusUpdates) if (typeof entry.read !== 'boolean') entry.read = true;
     data.position = data.position || { left: window.innerWidth - 74, top: window.innerHeight - 74 };
 
     let localFileHandle = null;
