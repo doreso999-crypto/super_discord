@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.23.0
+// @version      1.24.0
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.23.0';
+    const VERSION = '1.24.0';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -268,11 +268,18 @@
         #dcsp-db-reconnect{flex-shrink:0;border:1px solid var(--dcsp-line);border-radius:6px;background:#292c34;color:#e7e9ef;padding:5px 9px;font-size:10px;font-weight:600;cursor:pointer}
         #dcsp-db-reconnect:hover{background:#363a45;border-color:#626a7a}
         .dcsp-history-note{color:var(--dcsp-muted);font-size:12px;margin-top:5px}
-        .dcsp-tabs{display:flex;gap:5px;padding:13px 16px 0;background:var(--dcsp-bg);border-bottom:1px solid var(--dcsp-line)}
-        .dcsp-tab{position:relative;flex:1;padding:11px 12px 13px;border:0;border-radius:7px 7px 0 0;background:transparent;color:var(--dcsp-muted);cursor:pointer;font-size:13px;font-weight:550;transition:color .18s ease,background .18s ease}
-        .dcsp-tab:hover{color:#e4e6ed;background:rgba(255,255,255,.035)}
-        .dcsp-tab.active{color:#f2f3fa;background:var(--dcsp-accent-soft)}
-        .dcsp-tab.active:after{content:'';position:absolute;left:22%;right:22%;bottom:-1px;height:2px;border-radius:2px;background:var(--dcsp-accent)}
+        .dcsp-tabs{display:flex;gap:7px;padding:12px 16px;background:#1e2027;border-bottom:1px solid var(--dcsp-line)}
+        .dcsp-tab{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;flex:1;min-width:0;padding:11px 10px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--dcsp-muted);cursor:pointer;font-size:13px;font-weight:600;white-space:nowrap;transition:color .18s ease,background .18s ease,border-color .18s ease}
+        .dcsp-tab svg{width:16px;height:16px;flex:0 0 16px;opacity:.78}
+        .dcsp-tab:hover{color:#e4e6ed;background:rgba(255,255,255,.045)}
+        .dcsp-tab.active{color:#f2f3fa;background:var(--dcsp-accent-soft);border-color:rgba(120,133,245,.24)}
+        .dcsp-tab.active svg{opacity:1;color:#aeb7ff}
+        .dcsp-tab.active:after{content:none}
+        .dcsp-search-wrap{position:relative;display:flex;align-items:center;flex:1;min-width:0}
+        .dcsp-search-icon{position:absolute;left:12px;width:16px;height:16px;color:#858c9b;pointer-events:none}
+        .dcsp-search{width:100%;padding-left:37px!important}
+        .dcsp-user-name{display:flex;align-items:center;gap:7px;margin-right:5px;padding:7px 10px;border:1px solid rgba(255,255,255,.07);border-radius:7px;color:#dce0eb;font-size:12px;font-weight:650;letter-spacing:0;white-space:nowrap}
+        .dcsp-user-name svg{width:15px;height:15px;color:#9da5b5}
         .dcsp-tab-panel{display:none;flex-direction:column;min-height:0;flex:1}
         .dcsp-tab-panel.active{display:flex}
         .dcsp-toolbar{display:flex;gap:9px;align-items:center;padding:15px 16px;flex-shrink:0}
@@ -404,7 +411,11 @@
             .dcsp-header{align-items:flex-start;gap:12px;flex-wrap:wrap}
             .dcsp-header-actions{flex-wrap:wrap}
             .dcsp-tabs{padding-left:10px;padding-right:10px;gap:2px}
-            .dcsp-tab{font-size:13px;padding-left:6px;padding-right:6px}
+            .dcsp-tab{font-size:11px;padding:10px 5px;gap:5px}
+            .dcsp-tab svg{width:14px;height:14px;flex-basis:14px}
+            .dcsp-user-name{display:none}
+            .dcsp-header-actions{gap:5px}
+            .dcsp-header-actions .dcsp-action{padding:7px 8px;font-size:10px}
             .dcsp-toolbar{padding:12px;gap:8px}
             .dcsp-list{padding-left:12px;padding-right:12px}
         }
@@ -414,30 +425,30 @@
     root.id = 'dcsp-root';
     root.innerHTML = `
       <div id="dcsp-panel">
-        <div class="dcsp-header"><span>SUPER DISCORD SHORTCUTS</span><div class="dcsp-header-actions"><button type="button" class="dcsp-action" id="dcsp-load-db">Load Database</button><button type="button" class="dcsp-action" id="dcsp-set-location" title="Choose a JSON file or a folder for automatic database saving">Set Save Location</button><button type="button" class="dcsp-action" id="dcsp-export">Export DB</button><button type="button" class="dcsp-action" id="dcsp-import">Import DB</button><input id="dcsp-import-file" type="file" accept="application/json,.json" hidden></div></div>
-        <div class="dcsp-db-inline-wrap"><span id="dcsp-db-inline" data-state="checking">CHECKING…</span><button type="button" id="dcsp-db-reconnect">Connect / Reconnect</button></div>
+        <div class="dcsp-header"><span>SUPER DISCORD SHORTCUTS</span><div class="dcsp-header-actions"><span class="dcsp-user-name" id="dcsp-user-name" title="Discord account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"/></svg><span id="dcsp-user-name-text">Discord User</span></span><button type="button" class="dcsp-action" id="dcsp-load-db">Load Database</button><button type="button" class="dcsp-action" id="dcsp-db-reconnect" title="Reconnect the saved database file">Reconnect</button><button type="button" class="dcsp-action" id="dcsp-set-location" title="Choose a JSON file or a folder for automatic database saving">Set Save Location</button><button type="button" class="dcsp-action" id="dcsp-export">Export DB</button><button type="button" class="dcsp-action" id="dcsp-import">Import DB</button><input id="dcsp-import-file" type="file" accept="application/json,.json" hidden></div></div>
+        <div class="dcsp-db-inline-wrap"><span id="dcsp-db-inline" data-state="checking">CHECKING…</span></div>
         <div class="dcsp-tabs" role="tablist">
-          <button class="dcsp-tab active" id="dcsp-tab-channels" role="tab" aria-selected="true">Channels</button>
-          <button class="dcsp-tab" id="dcsp-tab-tickety" role="tab" aria-selected="false">Tickety<span class="dcsp-notification-dot" id="dcsp-tickety-notification" aria-label="Unread activity or mention"></span></button>
-          <button class="dcsp-tab" id="dcsp-tab-history" role="tab" aria-selected="false">History</button>
-          <button class="dcsp-tab" id="dcsp-tab-status" role="tab" aria-selected="false">Client Status</button>
+          <button class="dcsp-tab active" id="dcsp-tab-channels" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg><span>Channels</span></button>
+          <button class="dcsp-tab" id="dcsp-tab-tickety" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg><span>Tickety</span><span class="dcsp-notification-dot" id="dcsp-tickety-notification" aria-label="Unread activity or mention"></span></button>
+          <button class="dcsp-tab" id="dcsp-tab-history" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span>History</span></button>
+          <button class="dcsp-tab" id="dcsp-tab-status" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2.5-7 4.5 14 2.5-7H21"/></svg><span>Client Status</span></button>
         </div>
         <section class="dcsp-tab-panel active" id="dcsp-channels-panel" role="tabpanel">
-          <div class="dcsp-toolbar"><input class="dcsp-search" id="dcsp-search-channels" placeholder="Search" autocomplete="off"><select class="dcsp-sort" id="dcsp-sort-channels"><option value="manual">Manual order</option><option value="newest">Newest created</option><option value="oldest">Oldest created</option><option value="az">Alphabetical A–Z</option><option value="za">Alphabetical Z–A</option></select></div>
+          <div class="dcsp-toolbar"><div class="dcsp-search-wrap"><svg class="dcsp-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input class="dcsp-search" id="dcsp-search-channels" placeholder="Search" autocomplete="off"></div><select class="dcsp-sort" id="dcsp-sort-channels"><option value="manual">Manual order</option><option value="newest">Newest created</option><option value="oldest">Oldest created</option><option value="az">Alphabetical A–Z</option><option value="za">Alphabetical Z–A</option></select></div>
           <div class="dcsp-list" id="dcsp-list-channels"></div>
           <button class="dcsp-add" id="dcsp-add-channels">+ Add Current Channel / Thread</button>
         </section>
         <section class="dcsp-tab-panel" id="dcsp-tickety-panel" role="tabpanel">
-          <div class="dcsp-toolbar"><input class="dcsp-search" id="dcsp-search-tickety" placeholder="Search" autocomplete="off"><select class="dcsp-sort" id="dcsp-sort-tickety"><option value="manual">Manual order</option><option value="newest">Newest created</option><option value="oldest">Oldest created</option><option value="az">Alphabetical A–Z</option><option value="za">Alphabetical Z–A</option></select></div>
+          <div class="dcsp-toolbar"><div class="dcsp-search-wrap"><svg class="dcsp-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input class="dcsp-search" id="dcsp-search-tickety" placeholder="Search" autocomplete="off"></div><select class="dcsp-sort" id="dcsp-sort-tickety"><option value="manual">Manual order</option><option value="newest">Newest created</option><option value="oldest">Oldest created</option><option value="az">Alphabetical A–Z</option><option value="za">Alphabetical Z–A</option></select></div>
           <div class="dcsp-list" id="dcsp-list-tickety"></div>
           <button class="dcsp-add" id="dcsp-add-tickety">+ Add Current Channel / Thread</button>
         </section>
         <section class="dcsp-tab-panel" id="dcsp-history-panel" role="tabpanel">
-          <div class="dcsp-toolbar"><input class="dcsp-search" id="dcsp-search-history" placeholder="Search" autocomplete="off"><select class="dcsp-sort" id="dcsp-sort-history"><option value="manual">Newest closed</option><option value="oldest">Oldest closed</option><option value="az">Alphabetical A–Z</option><option value="za">Alphabetical Z–A</option></select></div>
+          <div class="dcsp-toolbar"><div class="dcsp-search-wrap"><svg class="dcsp-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input class="dcsp-search" id="dcsp-search-history" placeholder="Search" autocomplete="off"></div><select class="dcsp-sort" id="dcsp-sort-history"><option value="manual">Newest closed</option><option value="oldest">Oldest closed</option><option value="az">Alphabetical A–Z</option><option value="za">Alphabetical Z–A</option></select></div>
           <div class="dcsp-list" id="dcsp-list-history"></div>
         </section>
         <section class="dcsp-tab-panel" id="dcsp-status-panel" role="tabpanel">
-          <div class="dcsp-toolbar dcsp-status-toolbar"><input class="dcsp-search" id="dcsp-search-status" placeholder="Search" autocomplete="off"><select class="dcsp-sort" id="dcsp-status-order" aria-label="Sort"><option value="newest">Sort</option><option value="oldest">Oldest first</option><option value="relevant">Most relevant</option></select><select class="dcsp-sort" id="dcsp-sort-status" aria-label="Filter"><option value="all">Filter</option><option value="paused">Pause</option><option value="stopped">Stop</option><option value="continued">Continue</option></select><input class="dcsp-sort dcsp-date-filter" id="dcsp-status-date" type="date" aria-label="Date" title="Date"><button type="button" class="dcsp-status-mark-read" id="dcsp-status-mark-read">Mark all as read</button></div>
+          <div class="dcsp-toolbar dcsp-status-toolbar"><div class="dcsp-search-wrap"><svg class="dcsp-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input class="dcsp-search" id="dcsp-search-status" placeholder="Search" autocomplete="off"></div><select class="dcsp-sort" id="dcsp-status-order" aria-label="Sort"><option value="newest">Sort</option><option value="oldest">Oldest first</option><option value="relevant">Most relevant</option></select><select class="dcsp-sort" id="dcsp-sort-status" aria-label="Filter"><option value="all">Filter</option><option value="paused">Pause</option><option value="stopped">Stop</option><option value="continued">Continue</option></select><input class="dcsp-sort dcsp-date-filter" id="dcsp-status-date" type="date" aria-label="Date" title="Date"><button type="button" class="dcsp-status-mark-read" id="dcsp-status-mark-read">Mark all as read</button></div>
           <div class="dcsp-list" id="dcsp-list-status"></div>
         </section>
       </div>
@@ -465,6 +476,15 @@
 
     const panel = root.querySelector('#dcsp-panel');
     const toggle = root.querySelector('#dcsp-toggle');
+    function updateDiscordProfileName() {
+        const nameNode = document.querySelector('[class*="nameTag"] [data-text-variant="body-md/medium"]');
+        const name = (nameNode?.textContent || '').trim();
+        const target = root.querySelector('#dcsp-user-name-text');
+        if (target && name) target.textContent = name;
+    }
+    updateDiscordProfileName();
+    const profileObserver = new MutationObserver(updateDiscordProfileName);
+    profileObserver.observe(document.body,{subtree:true,childList:true,characterData:true});
     let activeTab = 'channels';
     const refs = {};
     function updateNotificationIndicators() {
@@ -599,8 +619,12 @@
     databaseConnectButton.addEventListener('click', async () => {
         try {
             if (!localFileHandle) {
-                setDatabaseStatus('disconnected','choose a save location first');
-                statusMessage('No database file connected — use Set Save Location');
+                localFileHandle = await getStoredFileHandle();
+            }
+            if (!localFileHandle) {
+                setDatabaseStatus('disconnected','no saved file handle');
+                statusMessage('No previous database location found — set a save location first');
+                showToast('No saved database location. Use Set Save Location first.','error');
                 return;
             }
             const permission = await localFileHandle.requestPermission({mode:'readwrite'});
