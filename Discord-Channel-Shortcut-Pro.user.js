@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.24.7
+// @version      1.24.8
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -367,7 +367,7 @@
         @media(prefers-reduced-motion:reduce){#dcsp-panel,.dcsp-item,.dcsp-tab,.dcsp-action,.dcsp-add,#dcsp-toggle,.dcsp-context-menu{animation:none!important;transition:none!important}}
         /* Simplified, low-contrast interface */
         #dcsp-panel{background:#242424;border:1px solid #454545;border-radius:10px;box-shadow:0 16px 44px rgba(0,0,0,.42)}
-        .dcsp-header{padding:14px 17px;background:#272727;border-bottom:1px solid #414141;letter-spacing:.025em;font-weight:600}
+        .dcsp-header{padding:14px 17px;background:#171a22;border-bottom:1px solid #343a48;box-shadow:0 3px 12px rgba(0,0,0,.22);letter-spacing:.025em;font-weight:600}
         .dcsp-tabs{gap:3px;padding:9px 12px 0;background:#242424;border-bottom:1px solid #393939}
         .dcsp-tab{border-radius:5px 5px 0 0;font-weight:550;padding-top:10px;padding-bottom:12px}
         .dcsp-tab.active{background:rgba(255,255,255,.06);color:#f0f0f0}
