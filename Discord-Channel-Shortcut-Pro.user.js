@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.26.0
+// @version      1.26.1
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -1297,6 +1297,25 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
             if (panel.classList.contains('open')) renderAll();
         }
     }
+    // Dispute Team accounts are excluded from client-status detection.
+    const disputeTeamUsernames = new Set([
+        'danlandicho','illoisa17_11843','liberthy','thor020132','eva022947',
+        'doreso999','jheamarie','khiel0801_40465','ghen0450'
+    ]);
+    const disputeTeamAuthorIds = new Set();
+    function normalizeDiscordUsername(value) {
+        return String(value || '').trim().replace(/^@+/, '').replace(/[.,!?;:]+$/, '').toLowerCase();
+    }
+    function isDisputeTeamAuthor(author) {
+        if (!author || typeof author !== 'object') return false;
+        const username = normalizeDiscordUsername(author.username || author.user?.username);
+        const userId = String(author.id || author.user?.id || '');
+        if (username && disputeTeamUsernames.has(username)) {
+            if (userId) disputeTeamAuthorIds.add(userId);
+            return true;
+        }
+        return !!(userId && disputeTeamAuthorIds.has(userId));
+    }
     function statusMessageIdentity(entry) {
         return entry?.guild && entry?.channelId && entry?.messageId
             ? String(entry.guild)+':'+String(entry.channelId)+':'+String(entry.messageId)
@@ -1336,6 +1355,8 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
             if(!contentNode) continue;
             const content=(contentNode.innerText||contentNode.textContent||'').replace(/\s+/g,' ').trim();
             if(!content) continue;
+            const authorId = String(node.getAttribute('data-author-id') || node.querySelector('[data-author-id]')?.getAttribute('data-author-id') || '');
+            if(authorId && disputeTeamAuthorIds.has(authorId)) continue;
             let status=null;
             if(/\b(?:STOPPED|STOPED|STOP)\b/i.test(content)) status='stopped';
             else if(/\b(?:PAUSED|PAUSE)\b/i.test(content)) status='paused';
@@ -1460,6 +1481,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         const channelId = String(message.channel_id || message.channelId || event.channel_id || event.channelId || '');
         const messageId = String(message.id || message.message_id || '');
         if (!channelId || !messageId) { globalStatusDiagnostics.ignored++; return false; }
+        if (isDisputeTeamAuthor(message.author)) { globalStatusDiagnostics.ignored++; return false; }
         const content = String(message.content || '').replace(/\s+/g, ' ').trim();
         const status = getStatusFromContent(content);
         if (!status) { globalStatusDiagnostics.ignored++; return false; }
@@ -1494,15 +1516,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         return true;
     }
 
-    // Dispute Team usernames supplied by the user. Match Discord's structured
-    // mention metadata, not message text, to avoid false positives.
-    const disputeTeamUsernames = new Set([
-        'danlandicho','illoisa17_11843','liberthy','thor020132','eva022947',
-        'doreso999','jheamarie','khiel0801_40465','ghen0450'
-    ]);
-    function normalizeDiscordUsername(value) {
-        return String(value || '').trim().replace(/^@+/, '').replace(/[.,!?;:]+$/, '').toLowerCase();
-    }
+    // Reuse the shared Dispute Team username roster and normalization helper.
     function captureDisputeTeamMention(payload) {
         const message = unwrapDiscordMessage(payload);
         if (!message || !Array.isArray(message.mentions) || !message.mentions.length) return false;
