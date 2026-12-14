@@ -712,7 +712,7 @@
     }
     function statusRelevance(entry) {
         const statusWeight = entry.status === 'stopped' ? 3 : entry.status === 'paused' ? 2 : 1;
-        return (entry.clientName ? 100 : 0) + statusWeight;
+        return ((entry.clientName || extractClientName(entry.content)) ? 100 : 0) + statusWeight;
     }
     function renderStatus() {
         const list=refs.status.list, query=refs.status.search.value.trim(), filter=refs.status.sort.value;
