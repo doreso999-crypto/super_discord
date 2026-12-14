@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.16.0
+// @version      1.17.0
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.16.0';
+    const VERSION = '1.17.0';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -279,7 +279,7 @@
         .dcsp-search:focus,.dcsp-sort:focus{border-color:var(--dcsp-accent);box-shadow:0 0 0 3px rgba(120,133,245,.12)}
         .dcsp-sort{padding:10px 12px;border:1px solid var(--dcsp-line);border-radius:8px;background:#1b1d23;color:#d7dae3;font-size:12px;outline:none;transition:border-color .18s ease,box-shadow .18s ease}
         .dcsp-list{overflow-y:auto;min-height:0;flex:1;padding:0 16px 12px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#4a4e5b transparent}
-        .dcsp-item{display:flex;align-items:center;gap:12px;padding:12px 13px;margin-bottom:6px;border:1px solid transparent;border-radius:9px;background:var(--dcsp-surface);cursor:pointer;min-width:0;transition:background .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease;animation:none}
+        .dcsp-item{display:flex;align-items:center;gap:12px;padding:15px 16px;margin-bottom:8px;border:1px solid transparent;border-radius:9px;background:var(--dcsp-surface);cursor:pointer;min-width:0;transition:background .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease;animation:none}
         .dcsp-item:hover{background:#30343e;border-color:rgba(255,255,255,.075);transform:translateY(-1px)}
         .dcsp-item.dcsp-current{border-color:rgba(120,133,245,.48);background:var(--dcsp-accent-soft);box-shadow:inset 2px 0 0 var(--dcsp-accent)}
         .dcsp-item.dcsp-current:hover{background:rgba(120,133,245,.19)}
@@ -323,17 +323,17 @@
         .dcsp-add{flex-shrink:0;margin:8px 16px 15px;padding:11px 13px;border:1px solid rgba(120,133,245,.35);border-radius:8px;background:var(--dcsp-accent-soft);color:#c4caff;cursor:pointer;font-size:12px;font-weight:600;transition:background .18s ease,border-color .18s ease,transform .18s ease}
         .dcsp-add:hover{background:rgba(120,133,245,.22);border-color:rgba(120,133,245,.65);transform:translateY(-1px)}
         .dcsp-empty{padding:34px 12px;text-align:center;color:var(--dcsp-muted);font-size:13px;line-height:1.6}
-        .dcsp-status-day-divider{display:flex;align-items:center;gap:12px;margin:20px 0 12px;color:#cbd5e1;font-size:13px;font-weight:800;letter-spacing:.08em;white-space:nowrap}
+        .dcsp-status-day-divider{display:flex;align-items:center;gap:12px;margin:20px 0 12px;color:#cbd5e1;font-size:14px;font-weight:800;letter-spacing:.08em;white-space:nowrap}
         .dcsp-status-day-divider:before,.dcsp-status-day-divider:after{content:"";height:1px;background:rgba(148,163,184,.42);flex:1;min-width:12px}
         .dcsp-status-day-divider span{padding:5px 10px;border:1px solid rgba(148,163,184,.3);border-radius:5px;background:rgba(148,163,184,.1)}
         .dcsp-status-load-more{display:block;width:100%;margin:14px 0 8px;padding:12px;border:1px solid var(--dcsp-border);border-radius:7px;background:rgba(148,163,184,.1);color:var(--dcsp-text);font-size:13px;font-weight:700;cursor:pointer}
         .dcsp-status-load-more:hover{background:rgba(148,163,184,.18)}
-        .dcsp-status-kind{display:inline-flex;align-items:center;margin-right:8px;padding:3px 7px;border-radius:4px;font-size:9px;font-weight:800;letter-spacing:.05em}
+        .dcsp-status-kind{display:inline-flex;align-items:center;margin-right:8px;padding:4px 9px;border-radius:5px;font-size:11px;font-weight:800;letter-spacing:.05em}
         .dcsp-status-kind.continued{background:rgba(75,139,203,.2);color:#9bcafa}
         .dcsp-status-kind.paused{background:rgba(220,160,55,.2);color:#ffd08a}
         .dcsp-status-kind.stopped{background:rgba(220,85,95,.2);color:#ffabb1}
-        .dcsp-status-message{margin-top:5px;color:#d2d5dc;font-size:11px;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
-        .dcsp-status-meta{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:8px;font-size:11px;line-height:1.5}.dcsp-status-card-date{display:inline-flex;align-items:center;padding:3px 8px;border:1px solid rgba(120,133,245,.48);border-radius:5px;background:rgba(120,133,245,.16);color:#cbd2ff;font-size:11px;font-weight:800;letter-spacing:.025em}.dcsp-status-card-details{color:#aeb4c2;font-size:10px}
+        .dcsp-status-message{margin-top:7px;color:#e0e3ea;font-size:14px;line-height:1.6;white-space:normal;overflow-wrap:anywhere}
+        .dcsp-status-meta{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:8px;font-size:11px;line-height:1.5}.dcsp-status-card-date{display:inline-flex;align-items:center;padding:4px 9px;border:1px solid rgba(120,133,245,.55);border-radius:5px;background:rgba(120,133,245,.19);color:#d8dcff;font-size:12px;font-weight:800;letter-spacing:.025em}.dcsp-status-card-details{color:#c0c5d1;font-size:12px}
         .dcsp-status-toolbar{flex-wrap:wrap;gap:7px}.dcsp-status-toolbar .dcsp-search{flex:1 1 210px}.dcsp-status-toolbar .dcsp-sort{flex:0 1 auto}.dcsp-date-filter{min-width:135px;color-scheme:dark}.dcsp-status-client{font-size:14px;font-weight:700;color:#f0f1f4;overflow-wrap:anywhere}.dcsp-status-sender{margin-top:3px;color:var(--dcsp-muted);font-size:10px}.dcsp-status-toolbar .dcsp-date-filter{width:145px}
                 @keyframes dcsp-menu-in{from{opacity:0;transform:translateY(4px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
         @media(max-width:600px){.dcsp-toolbar{flex-wrap:wrap}.dcsp-sort{width:100%}.dcsp-item{align-items:flex-start;flex-wrap:wrap}.dcsp-actions{margin-left:28px}.dcsp-header{padding:13px 14px}.dcsp-header-actions{gap:5px}.dcsp-header-actions .dcsp-action{padding:7px 8px;font-size:11px}}
@@ -793,7 +793,7 @@
             const kind=document.createElement('span');kind.className='dcsp-status-kind '+entry.status;kind.textContent=entry.status.toUpperCase();
             name.appendChild(kind);
             const sender=document.createElement('div');sender.className='dcsp-status-sender';sender.textContent=entry.author || 'Unknown sender';
-            sender.style.fontSize='15px';sender.style.fontWeight='650';sender.style.color='#e5e7eb';sender.style.marginTop='5px';
+            sender.style.fontSize='17px';sender.style.fontWeight='650';sender.style.color='#e5e7eb';sender.style.marginTop='5px';
             const message=document.createElement('div');message.className='dcsp-status-message';message.textContent=entry.content || '';
             const meta=document.createElement('div');meta.className='dcsp-status-meta';
             const date=document.createElement('span');date.className='dcsp-status-card-date';date.textContent=dateLabel(timestamp);
