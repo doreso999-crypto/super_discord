@@ -1068,11 +1068,12 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         if(tab==='history'){renderHistory();return;}
         if(tab==='status'){renderStatus();return;}
         const list=refs[tab].list, query=refs[tab].search.value.trim(), mode=refs[tab].sort.value;
-        const entries=data[tab].filter(c=>fuzzyMatch(c.name,query)).slice(); if(tab==='channels')entries.sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned));
+        const entries=data[tab].filter(c=>fuzzyMatch(c.name,query)).slice();
         if(mode==='newest') entries.sort((a,b)=>(b.createdAt||b.addedAt||0)-(a.createdAt||a.addedAt||0));
         if(mode==='oldest') entries.sort((a,b)=>(a.createdAt||a.addedAt||0)-(b.createdAt||b.addedAt||0));
         if(mode==='az') entries.sort((a,b)=>a.name.localeCompare(b.name));
         if(mode==='za') entries.sort((a,b)=>b.name.localeCompare(a.name));
+        if(tab==='channels') entries.sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned));
         list.replaceChildren();
         if(!entries.length){const empty=document.createElement('div');empty.className='dcsp-empty';empty.textContent=data[tab].length?'No matching shortcuts.':'No shortcuts saved in this tab yet. Open a channel or thread and add it below.';list.appendChild(empty);return;}
         const activeRoute = currentRoute();
@@ -1631,7 +1632,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         const path='/channels/'+entry.guild+'/'+entry.id;
         if(location.pathname!==path){history.pushState(history.state,'',path);window.dispatchEvent(new PopStateEvent('popstate',{state:history.state}));}
     }
-    for(const tab of ['channels','tickety','history','status','activity']){
+    for(const tab of ['channels','tickety','history','status']){
         refs[tab].search.addEventListener('input',()=>render(tab));
         refs[tab].sort.addEventListener('change',()=>render(tab));
         if (!refs[tab].add) continue;
