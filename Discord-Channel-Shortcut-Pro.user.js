@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.26.2
+// @version      1.26.3
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.26.2';
+    const VERSION = '1.26.3';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -515,43 +515,52 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
     const headerMenu = root.querySelector('#dcsp-header-actions-menu');
     root.querySelector('#dcsp-exclusion-settings').addEventListener('click', () => openStatusExclusionSettings());
     function openStatusExclusionSettings() {
-        let overlay = root.querySelector('#dcsp-exclusion-overlay');
-        if (overlay) overlay.remove();
-        overlay = document.createElement('div');
-        overlay.id = 'dcsp-exclusion-overlay';
-        Object.assign(overlay.style,{position:'fixed',inset:'0',zIndex:'2147483647',background:'rgba(0,0,0,.72)',display:'flex',alignItems:'center',justifyContent:'center',padding:'18px',boxSizing:'border-box'});
-        const modal = document.createElement('div');
-        Object.assign(modal.style,{width:'min(440px,100%)',maxHeight:'min(620px,90vh)',overflow:'auto',background:'#22252d',color:'#edf0f7',border:'1px solid #454b59',borderRadius:'12px',padding:'18px',boxShadow:'0 18px 55px rgba(0,0,0,.55)',font:'13px Arial,sans-serif'});
-        const heading=document.createElement('div'); heading.textContent='Client Status Exclusions'; Object.assign(heading.style,{fontSize:'16px',fontWeight:'700',marginBottom:'8px'});
-        const note=document.createElement('div'); note.textContent='Messages from these Discord usernames or numeric user IDs will be ignored by STOP, PAUSE, and CONTINUE detection. Enter a username (with or without @) or a user ID.'; Object.assign(note.style,{color:'#aeb5c4',lineHeight:'1.5',marginBottom:'14px'});
-        const form=document.createElement('div'); Object.assign(form.style,{display:'flex',gap:'8px',marginBottom:'14px'});
-        const input=document.createElement('input'); input.type='text'; input.placeholder='Username or numeric user ID'; Object.assign(input.style,{minWidth:'0',flex:'1',padding:'10px',borderRadius:'7px',border:'1px solid #555d6d',background:'#171a20',color:'#fff',outline:'none'});
-        const add=document.createElement('button'); add.type='button'; add.textContent='Add'; Object.assign(add.style,{padding:'0 14px',borderRadius:'7px',border:'1px solid #59677f',background:'#35445d',color:'#fff',cursor:'pointer'});
+        document.getElementById('dcsp-exclusion-overlay')?.remove();
+        const overlay=document.createElement('div');
+        overlay.id='dcsp-exclusion-overlay';
+        Object.assign(overlay.style,{position:'fixed',inset:'0',zIndex:'2147483647',background:'rgba(0,0,0,.78)',display:'flex',alignItems:'center',justifyContent:'center',padding:'16px',boxSizing:'border-box'});
+        const modal=document.createElement('div');
+        Object.assign(modal.style,{width:'min(500px,calc(100vw - 32px))',maxHeight:'min(720px,calc(100vh - 32px))',display:'flex',flexDirection:'column',overflow:'hidden',background:'#20232b',color:'#f2f4fa',border:'1px solid #596171',borderRadius:'12px',padding:'18px',boxShadow:'0 20px 70px rgba(0,0,0,.7)',font:'13px Arial,sans-serif',boxSizing:'border-box'});
+        const heading=document.createElement('div');heading.textContent='Client Status Exclusions';Object.assign(heading.style,{fontSize:'17px',fontWeight:'700',marginBottom:'7px'});
+        const note=document.createElement('div');note.textContent='Senders listed here are excluded from STOP, PAUSE, and CONTINUE detection. Enter a Discord username or numeric user ID.';Object.assign(note.style,{color:'#b8bfce',lineHeight:'1.5',marginBottom:'14px'});
+        const form=document.createElement('div');Object.assign(form.style,{display:'flex',gap:'8px',marginBottom:'10px',flexShrink:'0'});
+        const input=document.createElement('input');input.type='text';input.placeholder='@username or Discord user ID';Object.assign(input.style,{minWidth:'0',flex:'1',padding:'11px',borderRadius:'7px',border:'1px solid #626b7c',background:'#151820',color:'#fff',fontSize:'13px',boxSizing:'border-box'});
+        const add=document.createElement('button');add.type='button';add.textContent='Add';Object.assign(add.style,{padding:'0 17px',borderRadius:'7px',border:'1px solid #7184aa',background:'#38517a',color:'#fff',fontWeight:'700',cursor:'pointer'});
         form.append(input,add);
-        const list=document.createElement('div'); Object.assign(list.style,{display:'flex',flexDirection:'column',gap:'7px'});
-        const footer=document.createElement('div'); Object.assign(footer.style,{display:'flex',justifyContent:'flex-end',marginTop:'16px'});
-        const close=document.createElement('button'); close.type='button'; close.textContent='Done'; Object.assign(close.style,{padding:'9px 16px',borderRadius:'7px',border:'1px solid #59677f',background:'#35445d',color:'#fff',cursor:'pointer'});
-        footer.append(close); modal.append(heading,note,form,list,footer); overlay.append(modal); root.append(overlay);
+        const feedback=document.createElement('div');Object.assign(feedback.style,{minHeight:'20px',marginBottom:'8px',color:'#78dfa6',fontSize:'12px',fontWeight:'600'});
+        const listHeader=document.createElement('div');Object.assign(listHeader.style,{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'9px 10px',background:'#2b303b',border:'1px solid #454c5a',borderRadius:'7px 7px 0 0',fontWeight:'700'});
+        const listTitle=document.createElement('span');listTitle.textContent='Excluded senders';
+        const count=document.createElement('span');count.textContent='0';count.style.color='#aebce0';listHeader.append(listTitle,count);
+        const list=document.createElement('div');Object.assign(list.style,{display:'flex',flexDirection:'column',gap:'7px',padding:'9px',minHeight:'90px',maxHeight:'min(42vh,360px)',overflowY:'auto',background:'#181b22',border:'1px solid #454c5a',borderTop:'0',borderRadius:'0 0 7px 7px'});
+        const footer=document.createElement('div');Object.assign(footer.style,{display:'flex',justifyContent:'flex-end',marginTop:'14px',flexShrink:'0'});
+        const close=document.createElement('button');close.type='button';close.textContent='Done';Object.assign(close.style,{padding:'9px 18px',borderRadius:'7px',border:'1px solid #59677f',background:'#35445d',color:'#fff',cursor:'pointer'});footer.append(close);
+        modal.append(heading,note,form,feedback,listHeader,list,footer);overlay.append(modal);document.body.append(overlay);
         function renderList(){
             list.replaceChildren();
-            if(!data.excludedStatusUsers.length){const empty=document.createElement('div');empty.textContent='No excluded senders.';empty.style.color='#aeb5c4';list.append(empty);return;}
-            data.excludedStatusUsers.forEach((value,index)=>{
-                const row=document.createElement('div');Object.assign(row.style,{display:'flex',alignItems:'center',justifyContent:'space-between',gap:'10px',padding:'9px 10px',border:'1px solid #3c424e',borderRadius:'7px',background:'#292d37'});
-                const label=document.createElement('span');label.textContent=value;label.style.overflowWrap='anywhere';
-                const remove=document.createElement('button');remove.type='button';remove.textContent='Remove';Object.assign(remove.style,{border:'1px solid #655052',background:'#3a292c',color:'#f0c6c9',borderRadius:'6px',padding:'6px 9px',cursor:'pointer'});
-                remove.addEventListener('click',()=>{data.excludedStatusUsers.splice(index,1);save();renderList();});
+            const entries=Array.isArray(data.excludedStatusUsers)?data.excludedStatusUsers:[];
+            count.textContent=String(entries.length);
+            if(!entries.length){const empty=document.createElement('div');empty.textContent='No excluded senders yet. Add a username above.';Object.assign(empty.style,{padding:'18px 8px',textAlign:'center',color:'#aeb5c4'});list.append(empty);return;}
+            entries.forEach((value,index)=>{
+                const row=document.createElement('div');Object.assign(row.style,{display:'flex',alignItems:'center',justifyContent:'space-between',gap:'12px',padding:'10px',border:'1px solid #414855',borderRadius:'7px',background:'#292e38',minHeight:'40px',boxSizing:'border-box'});
+                const label=document.createElement('span');label.textContent=value;Object.assign(label.style,{color:'#f0f2f8',fontSize:'13px',fontWeight:'600',overflowWrap:'anywhere',flex:'1'});
+                const remove=document.createElement('button');remove.type='button';remove.textContent='Remove';Object.assign(remove.style,{flexShrink:'0',border:'1px solid #86515a',background:'#482a31',color:'#ffd5d8',borderRadius:'6px',padding:'7px 11px',cursor:'pointer',fontWeight:'700'});
+                remove.addEventListener('click',()=>{const removed=data.excludedStatusUsers.splice(index,1)[0];save();renderList();feedback.textContent='Removed '+removed;feedback.style.color='#f0b2b7';showToast('Removed '+removed+' from exclusions.');});
                 row.append(label,remove);list.append(row);
             });
         }
         function addEntry(){
-            const value=input.value.trim().replace(/^@+/,'');
-            if(!value){showToast('Enter a username or user ID.','error');return;}
-            if(!/^[\w.]{2,32}$/.test(value) && !/^\d{17,20}$/.test(value)){showToast('Enter a valid Discord username or numeric user ID.','error');return;}
-            const normalized=normalizeDiscordUsername(value);
-            if(data.excludedStatusUsers.some(item=>normalizeDiscordUsername(item)===normalized)){showToast('That sender is already excluded.','error');return;}
-            data.excludedStatusUsers.push(/^\d{17,20}$/.test(value)?value:normalized);save();input.value='';renderList();
+            const raw=input.value.trim().replace(/^@+/,'');
+            if(!raw){feedback.textContent='Enter a username or user ID.';feedback.style.color='#ff9da5';return;}
+            if(!/^[\w.]{2,32}$/.test(raw)&&!/^\d{17,20}$/.test(raw)){feedback.textContent='Invalid format. Use a Discord username or 17–20 digit user ID.';feedback.style.color='#ff9da5';return;}
+            const normalized=normalizeDiscordUsername(raw);
+            if(data.excludedStatusUsers.some(item=>normalizeDiscordUsername(item)===normalized)){feedback.textContent=raw+' is already in the list.';feedback.style.color='#ffcf7d';return;}
+            const savedValue=/^\d{17,20}$/.test(raw)?raw:normalized;
+            data.excludedStatusUsers.push(savedValue);save();input.value='';renderList();
+            feedback.textContent='Added '+savedValue+' successfully.';feedback.style.color='#78dfa6';
+            showToast('Added '+savedValue+' to Client Status Exclusions.');
+            input.focus();
         }
-        add.addEventListener('click',addEntry);input.addEventListener('keydown',event=>{if(event.key==='Enter')addEntry();});
+        add.addEventListener('click',addEntry);input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();addEntry();}});
         const dismiss=()=>overlay.remove();close.addEventListener('click',dismiss);overlay.addEventListener('click',event=>{if(event.target===overlay)dismiss();});
         renderList();input.focus();
     }
