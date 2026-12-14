@@ -1076,9 +1076,9 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
     function prepareTicketFollowup(entry){
         if(!entry.handlerId){showToast('No handler captured yet. Open this ticket and wait for the first human reply to be detected.','error');return;}
         const mention='<@'+String(entry.handlerId)+'>';
-        const message=String(data.ticketyFollowupTemplate||'Please follow up with {handler} regarding this ticket.').replace(/\\{handler\\}/gi,mention);
-        const copy=navigator.clipboard?.writeText?.(message);
-        Promise.resolve(copy).then(()=>{showToast('Follow-up copied with a real Discord mention. Paste it into the ticket to review and send.','success');navigate(entry,'tickety');}).catch(()=>{showToast('Clipboard access failed. Opening ticket; use the template option to copy again.','error');navigate(entry,'tickety');});
+        const message=String(data.ticketyFollowupTemplate||'Please follow up with {handler} regarding this ticket.').replace(/\{handler\}/gi,mention);
+        if(!navigator.clipboard?.writeText){showToast('Clipboard access is unavailable in this browser context.','error');return;}
+        navigator.clipboard.writeText(message).then(()=>{showToast('Follow-up copied with a real Discord mention. Paste it into the ticket to review and send.','success');navigate(entry,'tickety');}).catch(()=>{showToast('Clipboard access failed. Opening ticket; use the template option to copy again.','error');navigate(entry,'tickety');});
     }
     function render(tab) {
         if(tab==='history'){renderHistory();return;}
