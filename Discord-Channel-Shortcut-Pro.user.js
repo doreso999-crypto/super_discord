@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.12.0
+// @version      1.16.0
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.15.0';
+    const VERSION = '1.16.0';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -333,7 +333,7 @@
         .dcsp-status-kind.paused{background:rgba(220,160,55,.2);color:#ffd08a}
         .dcsp-status-kind.stopped{background:rgba(220,85,95,.2);color:#ffabb1}
         .dcsp-status-message{margin-top:5px;color:#d2d5dc;font-size:11px;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
-        .dcsp-status-meta{margin-top:5px;color:var(--dcsp-muted);font-size:10px;line-height:1.5}
+        .dcsp-status-meta{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:8px;font-size:11px;line-height:1.5}.dcsp-status-card-date{display:inline-flex;align-items:center;padding:3px 8px;border:1px solid rgba(120,133,245,.48);border-radius:5px;background:rgba(120,133,245,.16);color:#cbd2ff;font-size:11px;font-weight:800;letter-spacing:.025em}.dcsp-status-card-details{color:#aeb4c2;font-size:10px}
         .dcsp-status-toolbar{flex-wrap:wrap;gap:7px}.dcsp-status-toolbar .dcsp-search{flex:1 1 210px}.dcsp-status-toolbar .dcsp-sort{flex:0 1 auto}.dcsp-date-filter{min-width:135px;color-scheme:dark}.dcsp-status-client{font-size:14px;font-weight:700;color:#f0f1f4;overflow-wrap:anywhere}.dcsp-status-sender{margin-top:3px;color:var(--dcsp-muted);font-size:10px}.dcsp-status-toolbar .dcsp-date-filter{width:145px}
                 @keyframes dcsp-menu-in{from{opacity:0;transform:translateY(4px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
         @media(max-width:600px){.dcsp-toolbar{flex-wrap:wrap}.dcsp-sort{width:100%}.dcsp-item{align-items:flex-start;flex-wrap:wrap}.dcsp-actions{margin-left:28px}.dcsp-header{padding:13px 14px}.dcsp-header-actions{gap:5px}.dcsp-header-actions .dcsp-action{padding:7px 8px;font-size:11px}}
@@ -796,8 +796,11 @@
             sender.style.fontSize='15px';sender.style.fontWeight='650';sender.style.color='#e5e7eb';sender.style.marginTop='5px';
             const message=document.createElement('div');message.className='dcsp-status-message';message.textContent=entry.content || '';
             const meta=document.createElement('div');meta.className='dcsp-status-meta';
+            const date=document.createElement('span');date.className='dcsp-status-card-date';date.textContent=dateLabel(timestamp);
+            const details=document.createElement('span');details.className='dcsp-status-card-details';
             const time=Number.isFinite(timestamp)?new Date(timestamp).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):'Time unavailable';
-            meta.textContent=(entry.channelName || 'Unknown channel')+' · '+time;
+            details.textContent=(entry.channelName || 'Unknown channel')+' · '+time;
+            meta.append(date,details);
             wrap.append(name,sender,message,meta);item.appendChild(wrap);
             item.addEventListener('click',()=>{
                 collapse();
