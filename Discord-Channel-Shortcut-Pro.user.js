@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.24.8
+// @version      1.24.9
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.24.7';
+    const VERSION = '1.24.9';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -38,7 +38,10 @@
     let externalDatabaseDirty = false;
     let fileWriteQueue = Promise.resolve();
     let databaseReady = Promise.resolve();
-    const DB_HANDLE_KEY = 'database';
+    const DB_HANDLE_KEY='database'; const BACKUP_KEY='dcsp_v1_safety_backup'; let lastBackupAt=null;
+function createSafetyBackup(reason){try{const snap={createdAt:new Date().toISOString(),reason,data:JSON.parse(JSON.stringify(data))};localStorage.setItem(BACKUP_KEY,JSON.stringify(snap));lastBackupAt=snap.createdAt;return true;}catch(e){console.error(e);return false;}}
+function databaseHealth(){const issues=[];for(const k of ['channels','tickety','history','statusUpdates'])if(!Array.isArray(data[k]))issues.push(k+' is not an array');let backupAvailable=false;try{backupAvailable=!!localStorage.getItem(BACKUP_KEY);}catch{}return{issues,backupAvailable,lastBackupAt};}
+function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(BACKUP_KEY)||'null');}catch{}if(!validDatabase(p?.data)){showToast('No valid safety backup is available.','error');return;}if(!confirm('Restore safety backup from '+p.createdAt+'? Current data will be replaced.'))return;data={...p.data,channels:p.data.channels,tickety:p.data.tickety,history:Array.isArray(p.data.history)?p.data.history:[],statusUpdates:Array.isArray(p.data.statusUpdates)?p.data.statusUpdates:[],position:p.data.position||data.position};applyPosition();save();renderAll();showToast('Safety backup restored.');}
     function openHandleStore() {
         return new Promise((resolve,reject) => {
             const request = indexedDB.open('super-discord-file-handles',1);
@@ -282,6 +285,7 @@
         .dcsp-tab.active{color:#f2f3fa;background:var(--dcsp-accent-soft);border-color:rgba(120,133,245,.24)}
         .dcsp-tab.active svg{opacity:1;color:#aeb7ff}
         .dcsp-tab.active:after{content:none}
+        .dcsp-pin-indicator{align-self:center;padding:3px 6px;border-radius:4px;background:rgba(120,133,245,.16);color:#aeb7ff;font-size:9px;font-weight:800}
         .dcsp-search-wrap{position:relative;display:flex;align-items:center;flex:1;min-width:0}
         .dcsp-search-icon{position:absolute;left:12px;width:16px;height:16px;color:#858c9b;pointer-events:none}
         .dcsp-search{width:100%;padding-left:37px!important}
@@ -432,13 +436,13 @@
     root.id = 'dcsp-root';
     root.innerHTML = `
       <div id="dcsp-panel">
-        <div class="dcsp-header"><span>SUPER DISCORD SHORTCUTS</span><div class="dcsp-header-actions"><span class="dcsp-user-name" id="dcsp-user-name" title="Discord account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"/></svg><span id="dcsp-user-name-text">Discord User</span></span><div class="dcsp-menu-wrap"><button type="button" class="dcsp-menu-toggle" id="dcsp-menu-toggle" aria-label="Open database menu" aria-expanded="false" title="Database options"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div class="dcsp-header-actions-menu" id="dcsp-header-actions-menu"><button type="button" class="dcsp-action" id="dcsp-load-db">Load Database</button><button type="button" class="dcsp-action" id="dcsp-db-reconnect" title="Reconnect the saved database file">Reconnect</button><button type="button" class="dcsp-action" id="dcsp-set-location" title="Choose a JSON file or a folder for automatic database saving">Set Save Location</button><button type="button" class="dcsp-action" id="dcsp-export">Export DB</button><button type="button" class="dcsp-action" id="dcsp-import">Import DB</button><input id="dcsp-import-file" type="file" accept="application/json,.json" hidden></div></div></div></div>
+        <div class="dcsp-header"><span>SUPER DISCORD SHORTCUTS</span><div class="dcsp-header-actions"><span class="dcsp-user-name" id="dcsp-user-name" title="Discord account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"/></svg><span id="dcsp-user-name-text">Discord User</span></span><div class="dcsp-menu-wrap"><button type="button" class="dcsp-menu-toggle" id="dcsp-menu-toggle" aria-label="Open database menu" aria-expanded="false" title="Database options"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div class="dcsp-header-actions-menu" id="dcsp-header-actions-menu"><button type="button" class="dcsp-action" id="dcsp-load-db">Load Database</button><button type="button" class="dcsp-action" id="dcsp-db-reconnect" title="Reconnect the saved database file">Reconnect</button><button type="button" class="dcsp-action" id="dcsp-set-location" title="Choose a JSON file or a folder for automatic database saving">Set Save Location</button><button type="button" class="dcsp-action" id="dcsp-export">Export DB</button><button type="button" class="dcsp-action" id="dcsp-import">Import DB</button><button type="button" class="dcsp-action" id="dcsp-restore-backup">Restore Safety Backup</button><button type="button" class="dcsp-action" id="dcsp-db-health">Database Health</button><input id="dcsp-import-file" type="file" accept="application/json,.json" hidden></div></div></div></div>
         <div class="dcsp-db-inline-wrap"><span id="dcsp-db-inline" data-state="checking">CHECKING…</span></div>
         <div class="dcsp-tabs" role="tablist">
           <button class="dcsp-tab active" id="dcsp-tab-channels" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg><span>Channels</span></button>
           <button class="dcsp-tab" id="dcsp-tab-tickety" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg><span>Tickety</span><span class="dcsp-notification-dot" id="dcsp-tickety-notification" aria-label="Unread activity or mention"></span></button>
           <button class="dcsp-tab" id="dcsp-tab-history" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span>History</span></button>
-          <button class="dcsp-tab" id="dcsp-tab-status" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2.5-7 4.5 14 2.5-7H21"/></svg><span>Client Status</span></button>
+          <button class="dcsp-tab" id="dcsp-tab-status" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2.5-7 4.5 14 2.5-7H21"/></svg><span>Client Status</span></button><button class="dcsp-tab" id="dcsp-tab-activity" role="tab" aria-selected="false"><span>Activity</span><span class="dcsp-notification-dot" id="dcsp-activity-notification"></span></button>
         </div>
         <section class="dcsp-tab-panel active" id="dcsp-channels-panel" role="tabpanel">
           <div class="dcsp-toolbar"><div class="dcsp-search-wrap"><svg class="dcsp-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input class="dcsp-search" id="dcsp-search-channels" placeholder="Search" autocomplete="off"></div><select class="dcsp-sort" id="dcsp-sort-channels"><option value="manual">Manual order</option><option value="newest">Newest created</option><option value="oldest">Oldest created</option><option value="az">Alphabetical A–Z</option><option value="za">Alphabetical Z–A</option></select></div>
@@ -458,6 +462,7 @@
           <div class="dcsp-toolbar dcsp-status-toolbar"><div class="dcsp-search-wrap"><svg class="dcsp-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input class="dcsp-search" id="dcsp-search-status" placeholder="Search" autocomplete="off"></div><select class="dcsp-sort" id="dcsp-status-order" aria-label="Sort"><option value="newest">Sort</option><option value="oldest">Oldest first</option><option value="relevant">Most relevant</option></select><select class="dcsp-sort" id="dcsp-sort-status" aria-label="Filter"><option value="all">Filter</option><option value="paused">Pause</option><option value="stopped">Stop</option><option value="continued">Continue</option></select><input class="dcsp-sort dcsp-date-filter" id="dcsp-status-date" type="date" aria-label="Date" title="Date"><button type="button" class="dcsp-status-mark-read" id="dcsp-status-mark-read">Mark all as read</button></div>
           <div class="dcsp-list" id="dcsp-list-status"></div>
         </section>
+        <section class="dcsp-tab-panel" id="dcsp-activity-panel" role="tabpanel"><div class="dcsp-toolbar"><select class="dcsp-sort" id="dcsp-activity-filter"><option value="all">All activity</option><option value="unread">Unread</option><option value="mentions">Mentions</option><option value="files">New files</option></select><button type="button" class="dcsp-action" id="dcsp-activity-mark-all">Mark all handled</button></div><div class="dcsp-list" id="dcsp-list-activity"></div></section>
       </div>
       <button id="dcsp-toggle" title="Channel Shortcuts"><span id="dcsp-toggle-label">#</span><span class="dcsp-notification-dot" id="dcsp-floating-notification" aria-label="Unread activity or mention"></span></button>`;
     const backdrop = document.createElement('div');
@@ -543,15 +548,16 @@
     profileObserver.observe(document.body,{subtree:true,childList:true,characterData:true});
     let activeTab = 'channels';
     const refs = {};
+    refs.activity={button:root.querySelector('#dcsp-tab-activity'),section:root.querySelector('#dcsp-activity-panel')};
     function updateNotificationIndicators() {
         const hasNotifications = ['channels','tickety'].some(tab =>
             data[tab].some(entry => !!(entry.mentioned || entry.unread || entry.activity))
         );
         const hasTicketyNotifications = data.tickety.some(entry => !!(entry.mentioned || entry.unread || entry.activity));
         const floatingDot = root.querySelector('#dcsp-floating-notification');
-        const ticketyDot = root.querySelector('#dcsp-tickety-notification');
+        const ticketyDot = root.querySelector('#dcsp-tickety-notification'); const activityDot=root.querySelector('#dcsp-activity-notification');
         if (floatingDot) floatingDot.classList.toggle('visible', hasNotifications);
-        if (ticketyDot) ticketyDot.classList.toggle('visible', hasTicketyNotifications);
+        if (ticketyDot) ticketyDot.classList.toggle('visible', hasTicketyNotifications); if(activityDot)activityDot.classList.toggle('visible',hasNotifications||data.tickety.some(e=>e.uploadActivity));
     }
     updateNotificationIndicators();
     for (const tab of ['channels','tickety','history','status']) {
@@ -564,6 +570,7 @@
             section: root.querySelector('#dcsp-' + tab + '-panel')
         };
     }
+    refs.activity.filter=root.querySelector('#dcsp-activity-filter'); refs.activity.list=root.querySelector('#dcsp-list-activity'); refs.activity.filter.addEventListener('change',renderActivity);
     refs.status.order = root.querySelector('#dcsp-status-order');
     refs.status.date = root.querySelector('#dcsp-status-date');
     refs.status.markRead = root.querySelector('#dcsp-status-mark-read');
@@ -589,7 +596,7 @@
     });
     function activateTab(tab) {
         activeTab = tab;
-        for (const name of ['channels','tickety','history','status']) {
+        for (const name of ['channels','tickety','history','status','activity']) {
             refs[name].button.classList.toggle('active', name === tab);
             refs[name].button.setAttribute('aria-selected', String(name === tab));
             refs[name].section.classList.toggle('active', name === tab);
@@ -599,7 +606,7 @@
     refs.channels.button.addEventListener('click', () => activateTab('channels'));
     refs.tickety.button.addEventListener('click', () => activateTab('tickety'));
     refs.history.button.addEventListener('click', () => activateTab('history'));
-    refs.status.button.addEventListener('click', () => activateTab('status'));
+    refs.status.button.addEventListener('click', () => activateTab('status')); refs.activity.button.addEventListener('click',()=>activateTab('activity'));
 
     const pageWindow = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
     // Read thread ownership from Discord's own Flux stores; never infer it from message authors.
@@ -621,6 +628,7 @@
             const imported = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
             if (!validDatabase(imported)) throw new Error('The selected file is not a valid Super Discord database.');
             if (!confirm('Load this database and replace the current in-browser data? The selected file will also become the automatic save location.')) return;
+            if(!createSafetyBackup('before-load'))throw new Error('Safety backup failed; load cancelled.');
             applyImportedDatabase(imported);
             localFileHandle = handle;
             await storeFileHandle(handle);
@@ -701,6 +709,9 @@
     const exportButton = root.querySelector('#dcsp-export');
     const importButton = root.querySelector('#dcsp-import');
     const importFile = root.querySelector('#dcsp-import-file');
+    root.querySelector('#dcsp-restore-backup').addEventListener('click',restoreSafetyBackup);
+    root.querySelector('#dcsp-db-health').addEventListener('click',()=>{const h=databaseHealth();alert('DATABASE HEALTH\n\n'+(h.issues.length?h.issues.join('\n'):'Integrity checks passed.')+'\nBackup: '+(h.backupAvailable?'Available':'Not yet created')+'\nLast backup: '+(h.lastBackupAt||'Not recorded')+'\nLocal file: '+(localFileHandle?'Connected':'Not connected'));});
+    root.querySelector('#dcsp-activity-mark-all').addEventListener('click',()=>{for(const t of ['channels','tickety'])for(const e of data[t]){e.mentioned=e.unread=e.activity=e.uploadActivity=false;}save();renderAll();});
     exportButton.addEventListener('click', () => {
         const payload = { app:'Super Discord', schemaVersion:1, exportedAt:new Date().toISOString(), data };
         const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json'});
@@ -716,7 +727,8 @@
             const parsed = JSON.parse(await file.text());
             const imported = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
             if (!Array.isArray(imported.channels) || !Array.isArray(imported.tickety) || (imported.history !== undefined && !Array.isArray(imported.history))) throw new Error('This file is not a valid Super Discord database.');
-            if (!confirm('Import this database and replace your current Channels, Tickety, History, and panel settings? Export your current database first if you need a backup.')) return;
+            if (!confirm('Import this database and replace your current Channels, Tickety, History, and panel settings? A safety backup will be created first.')) return;
+            if(!createSafetyBackup('before-import'))throw new Error('Safety backup failed; import cancelled.');
             data = { ...imported, channels:imported.channels, tickety:imported.tickety, history:Array.isArray(imported.history)?imported.history:[], statusUpdates:Array.isArray(imported.statusUpdates)?imported.statusUpdates:[], position:imported.position || data.position };
             applyPosition(); save(); renderAll(); requestAnimationFrame(positionPanel); status.textContent = 'Database imported · v' + VERSION;
             setTimeout(()=>status.textContent='super_discord is running · v'+VERSION,2500);
@@ -839,6 +851,7 @@
             else prompt('Copy this link:',url);
         });
         if(tab==='channels'){
+            addOption(entry.pinned?'Unpin channel':'Pin to top',()=>{entry.pinned=!entry.pinned;save();render('channels');});
             addOption('Change color',()=>{
                 menu.remove();
                 const palette=[['Default',null],['Slate','#718096'],['Blue','#3979d6'],['Teal','#269b91'],['Green','#4b9b62'],['Amber','#c18a32'],['Rose','#c65d75'],['Purple','#8966c7']];
@@ -1055,7 +1068,7 @@
         if(tab==='history'){renderHistory();return;}
         if(tab==='status'){renderStatus();return;}
         const list=refs[tab].list, query=refs[tab].search.value.trim(), mode=refs[tab].sort.value;
-        const entries=data[tab].filter(c=>fuzzyMatch(c.name,query)).slice();
+        const entries=data[tab].filter(c=>fuzzyMatch(c.name,query)).slice(); if(tab==='channels')entries.sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned));
         if(mode==='newest') entries.sort((a,b)=>(b.createdAt||b.addedAt||0)-(a.createdAt||a.addedAt||0));
         if(mode==='oldest') entries.sort((a,b)=>(a.createdAt||a.addedAt||0)-(b.createdAt||b.addedAt||0));
         if(mode==='az') entries.sort((a,b)=>a.name.localeCompare(b.name));
@@ -1072,7 +1085,7 @@
                 else if(entry.mentioned) item.classList.add('dcsp-tickety-mentioned');
                 else if(entry.unread || entry.activity) item.classList.add('dcsp-tickety-activity');
             }
-            const grip=document.createElement('span');grip.className='dcsp-grip';grip.textContent='⠿';grip.title='Drag to reorder (Manual order)';
+            if(tab==='channels'&&entry.pinned){const p=document.createElement('span');p.className='dcsp-pin-indicator';p.textContent='PINNED';item.appendChild(p);} const grip=document.createElement('span');grip.className='dcsp-grip';grip.textContent='⠿';grip.title='Drag to reorder (Manual order)';
             const wrap=document.createElement('div');wrap.className='dcsp-name-wrap';
             const name=document.createElement('div');name.className='dcsp-name';name.textContent=entry.name;name.title=entry.name;
             const staleTickety = tab === 'tickety' && entry.lastVisitedAt && (Date.now() - entry.lastVisitedAt >= 6 * 86400000);
@@ -1108,7 +1121,8 @@
             list.appendChild(item);
         });
     }
-    function renderAll(){render('channels');render('tickety');renderHistory();renderStatus();updateNotificationIndicators();lastPanelRouteKey = routeKeyNow();}
+    function renderActivity(){const list=refs.activity.list,f=refs.activity.filter.value;const entries=['channels','tickety'].flatMap(t=>data[t].filter(e=>e.mentioned||e.unread||e.activity||e.uploadActivity).map(e=>({...e,_tab:t}))).filter(e=>f==='all'||(f==='mentions'&&e.mentioned)||(f==='files'&&e.uploadActivity)||(f==='unread'&&(e.unread||e.activity)));list.replaceChildren();if(!entries.length){const n=document.createElement('div');n.className='dcsp-empty';n.textContent='No unhandled activity.';list.appendChild(n);return;}for(const e of entries){const c=document.createElement('div');c.className='dcsp-item';const w=document.createElement('div');w.className='dcsp-name-wrap';const n=document.createElement('div');n.className='dcsp-name';n.textContent=e.name;const m=document.createElement('div');m.className='dcsp-meta';m.textContent=[e._tab==='tickety'?'Tickety':'Channel',e.mentioned?'Mention':null,e.uploadActivity?'New file':null,e.unread||e.activity?'Unread activity':null].filter(Boolean).join(' · ');w.append(n,m);const a=document.createElement('div');a.className='dcsp-actions';const o=document.createElement('button');o.className='dcsp-action';o.textContent='Open';o.addEventListener('click',()=>navigate(e,e._tab));const h=document.createElement('button');h.className='dcsp-action';h.textContent='Mark handled';h.addEventListener('click',()=>{const x=data[e._tab].find(v=>v.guild===e.guild&&v.id===e.id);if(x){x.mentioned=x.unread=x.activity=x.uploadActivity=false;save();renderActivity();render(e._tab);}});a.append(o,h);c.append(w,a);list.appendChild(c);}}
+    function renderAll(){render('channels');render('tickety');renderHistory();renderStatus();renderActivity();updateNotificationIndicators();lastPanelRouteKey = routeKeyNow();}
     const routeKeyNow = () => { const route=currentRoute(); return route ? route.guild+':'+route.id : ''; };
     let lastPanelRouteKey = routeKeyNow();
     // Discord navigation can change routes without a page reload or popstate event.
@@ -1617,7 +1631,7 @@
         const path='/channels/'+entry.guild+'/'+entry.id;
         if(location.pathname!==path){history.pushState(history.state,'',path);window.dispatchEvent(new PopStateEvent('popstate',{state:history.state}));}
     }
-    for(const tab of ['channels','tickety','history','status']){
+    for(const tab of ['channels','tickety','history','status','activity']){
         refs[tab].search.addEventListener('input',()=>render(tab));
         refs[tab].sort.addEventListener('change',()=>render(tab));
         if (!refs[tab].add) continue;
