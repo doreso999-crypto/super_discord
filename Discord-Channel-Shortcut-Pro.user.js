@@ -176,7 +176,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
             const parsed = file.size ? JSON.parse(await file.text()) : null;
             const imported = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
             if (validDatabase(imported)) {
-                data = {...imported,channels:imported.channels,tickety:imported.tickety,history:Array.isArray(imported.history)?imported.history:[],statusUpdates:Array.isArray(imported.statusUpdates)?imported.statusUpdates:[],position:imported.position || data.position};
+                data = {...imported,channels:imported.channels,tickety:imported.tickety,history:Array.isArray(imported.history)?imported.history:data.history,statusUpdates:Array.isArray(imported.statusUpdates)?imported.statusUpdates:data.statusUpdates,position:imported.position || data.position};
                 applyPosition();
                 const button = document.getElementById('dcsp-local-db');
                 if (button) button.textContent = 'Local DB Connected';
@@ -614,7 +614,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
     const setLocationButton = root.querySelector('#dcsp-set-location');
     const databaseConnectButton = root.querySelector('#dcsp-db-reconnect');
     function applyImportedDatabase(imported) {
-        data = {...imported,channels:imported.channels,tickety:imported.tickety,history:Array.isArray(imported.history)?imported.history:[],statusUpdates:Array.isArray(imported.statusUpdates)?imported.statusUpdates:[],position:imported.position || data.position};
+        data = {...imported,channels:imported.channels,tickety:imported.tickety,history:Array.isArray(imported.history)?imported.history:data.history,statusUpdates:Array.isArray(imported.statusUpdates)?imported.statusUpdates:data.statusUpdates,position:imported.position || data.position};
         applyPosition();
         renderAll();
     }
@@ -729,7 +729,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
             if (!Array.isArray(imported.channels) || !Array.isArray(imported.tickety) || (imported.history !== undefined && !Array.isArray(imported.history))) throw new Error('This file is not a valid Super Discord database.');
             if (!confirm('Import this database and replace your current Channels, Tickety, History, and panel settings? A safety backup will be created first.')) return;
             if(!createSafetyBackup('before-import'))throw new Error('Safety backup failed; import cancelled.');
-            data = { ...imported, channels:imported.channels, tickety:imported.tickety, history:Array.isArray(imported.history)?imported.history:[], statusUpdates:Array.isArray(imported.statusUpdates)?imported.statusUpdates:[], position:imported.position || data.position };
+            data = { ...imported, channels:imported.channels, tickety:imported.tickety, history:Array.isArray(imported.history)?imported.history:data.history, statusUpdates:Array.isArray(imported.statusUpdates)?imported.statusUpdates:data.statusUpdates, position:imported.position || data.position };
             applyPosition(); save(); renderAll(); requestAnimationFrame(positionPanel); status.textContent = 'Database imported · v' + VERSION;
             setTimeout(()=>status.textContent='super_discord is running · v'+VERSION,2500);
         } catch (error) { alert('Import failed: ' + error.message); }
@@ -987,7 +987,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         else if(order==='relevant') entries.sort((a,b)=>statusRelevance(b)-statusRelevance(a)||(b.timestamp||b.detectedAt||0)-(a.timestamp||a.detectedAt||0));
         else entries.sort((a,b)=>(b.timestamp||b.detectedAt||0)-(a.timestamp||a.detectedAt||0));
         list.replaceChildren();
-        if(!entries.length){const empty=document.createElement('div');empty.className='dcsp-empty';empty.textContent=data.statusUpdates.length?'No matching status entries.':'No status entries detected yet. Messages tagged @Dispute Team with a status keyword will appear here.';list.appendChild(empty);return;}
+        if(!entries.length){const empty=document.createElement('div');empty.className='dcsp-empty';empty.textContent=data.statusUpdates.length?'No matching status entries.':'No status entries detected yet. Status messages detected in monitored channels will appear here.';list.appendChild(empty);return;}
         const visible=entries.slice(0,statusVisibleLimit);
         let previousDay='';
         visible.forEach(entry=>{
@@ -1329,7 +1329,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
             const record={key,guild:route.guild,channelId,messageId,channelName:channelName(),author,status,content,timestamp,detectedAt:Date.now()};
             changed=upsertStatusMessage(record)||changed;
         }
-        if(changed){data.statusUpdates=data.statusUpdates.slice(0,1000);save();if(panel.classList.contains('open')&&activeTab==='status')renderStatus();}
+        if(changed){save();if(panel.classList.contains('open')&&activeTab==='status')renderStatus();}
     }
     let statusScanQueued=false;
     function queueClientStatusScan(){
@@ -1353,7 +1353,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
     let globalStatusMonitorAttached = false;
     let globalStatusDispatcher = null;
     let globalChannelStore = null;
-    let globalStatusDiagnostics = { liveEvents: 0, historyEvents: 0, parsed: 0, captured: 0, ignored: 0 };
+    let globalStatusDiagnostics = { liveEvents: 0, historyEvents: 0, parsed: 0, captured: 0, ignored: 0, lastEventAt: 0 };
     let lastStatusDiagnosticLog = 0;
 
     function getDiscordWebpackRequire() {
@@ -1401,13 +1401,16 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
     }
 
     function resolveStatusGuildId(message, event) {
-        const direct = message?.guild_id || message?.guildId || event?.guild_id || event?.guildId;
+        const direct = message?.guild_id || message?.guildId || event?.guild_id || event?.guildId || event?.guild?.id;
         if (direct) return String(direct);
+        const channelId = String(message?.channel_id || message?.channelId || event?.channelId || event?.channel_id || event?.channel?.id || '');
         try {
-            const channelId = String(message?.channel_id || message?.channelId || event?.channelId || event?.channel_id || '');
             const channel = globalChannelStore?.getChannel?.(channelId);
-            return String(channel?.guild_id || channel?.guildId || '');
-        } catch { return ''; }
+            const guildId = channel?.guild_id || channel?.guildId;
+            if (guildId) return String(guildId);
+        } catch {}
+        const route = currentRoute();
+        return route?.id === channelId ? String(route.guild) : '';
     }
 
     function getStatusFromContent(value) {
@@ -1419,8 +1422,20 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         return null;
     }
 
+    function unwrapDiscordMessage(rawMessage) {
+        let value = rawMessage;
+        for (let depth = 0; depth < 5 && value && typeof value === 'object'; depth++) {
+            if (Array.isArray(value)) return null;
+            if (value.message && typeof value.message === 'object') { value = value.message; continue; }
+            if (value.data && typeof value.data === 'object') { value = value.data; continue; }
+            if (value.payload && typeof value.payload === 'object') { value = value.payload; continue; }
+            break;
+        }
+        return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+    }
+
     function captureStatusMessage(rawMessage, event = {}, source = 'live') {
-        const message = rawMessage?.message || rawMessage?.data?.message || rawMessage?.data || rawMessage;
+        const message = unwrapDiscordMessage(rawMessage);
         if (!message || typeof message !== 'object') { globalStatusDiagnostics.ignored++; return false; }
         const channelId = String(message.channel_id || message.channelId || event.channel_id || event.channelId || '');
         const messageId = String(message.id || message.message_id || '');
@@ -1438,7 +1453,14 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         const parsedTime = Date.parse(message.timestamp || message.edited_timestamp || '');
         const timestamp = Number.isFinite(parsedTime) ? parsedTime : discordCreatedAt(messageId) || Date.now();
         const route = currentRoute();
-        const resolvedChannelName = route?.id === channelId ? channelName() : ('Channel ' + channelId);
+        let resolvedChannelName = route?.id === channelId ? channelName() : '';
+        if (!resolvedChannelName) {
+            try {
+                const channel = globalChannelStore?.getChannel?.(channelId);
+                resolvedChannelName = channel?.name || channel?.threadMetadata?.name || channel?.thread_metadata?.name || '';
+            } catch {}
+        }
+        if (!resolvedChannelName) resolvedChannelName = 'Channel ' + channelId;
         const record = {
             key, guild: guildId, channelId, messageId,
             channelName: resolvedChannelName, author, status, content, timestamp,
@@ -1454,24 +1476,28 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
 
     function captureGlobalStatusMessage(payload) {
         globalStatusDiagnostics.liveEvents++;
-        const message = payload?.message || payload?.data?.message || payload?.data || payload;
-        captureStatusMessage(message, payload || {}, 'live');
+        globalStatusDiagnostics.lastEventAt = Date.now();
+        const message = unwrapDiscordMessage(payload);
+        if (message) captureStatusMessage(message, payload || {}, 'live');
+        else globalStatusDiagnostics.ignored++;
         logStatusDiagnostics(false);
     }
 
     function captureLoadedStatusHistory(payload) {
         globalStatusDiagnostics.historyEvents++;
+        globalStatusDiagnostics.lastEventAt = Date.now();
         if (!payload || typeof payload !== 'object') return;
-        const channelId = String(payload.channelId || payload.channel_id || payload.channel?.id || '');
-        const messages = [];
-        for (const candidate of [payload.messages, payload.jump, payload.around, payload.before, payload.after]) {
-            if (Array.isArray(candidate)) messages.push(...candidate);
-            else if (candidate && typeof candidate === 'object') messages.push(...Object.values(candidate));
-        }
-        for (const message of messages) {
-            if (!message || typeof message !== 'object') continue;
-            captureStatusMessage({...message, channel_id:message.channel_id || message.channelId || channelId}, {...payload, channelId}, 'history');
-        }
+        const channelId = String(payload.channelId || payload.channel_id || payload.channel?.id || payload.channel?.channel_id || '');
+        const messages = new Map();
+        const visit = (value, depth = 0) => {
+            if (!value || depth > 4) return;
+            if (Array.isArray(value)) { for (const item of value) visit(item, depth + 1); return; }
+            if (typeof value !== 'object') return;
+            if (value.id && (value.channel_id || value.channelId || value.content !== undefined)) { messages.set(String(value.id), value); return; }
+            for (const key of ['messages','message','jump','around','before','after','threads','data','payload']) if (value[key] && typeof value[key] === 'object') visit(value[key], depth + 1);
+        };
+        visit(payload);
+        for (const message of messages.values()) captureStatusMessage({...message, channel_id:message.channel_id || message.channelId || channelId}, {...payload, channelId}, 'history');
         logStatusDiagnostics(false);
     }
 
@@ -1479,7 +1505,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         const now = Date.now();
         if (!force && now - lastStatusDiagnosticLog < 30000) return;
         lastStatusDiagnosticLog = now;
-        console.info('[super_discord] status monitor diagnostics:', {...globalStatusDiagnostics, listenerAttached:globalStatusMonitorAttached});
+        console.info('[super_discord] status monitor diagnostics:', {...globalStatusDiagnostics, listenersRegistered:globalStatusMonitorAttached, eventDeliveryConfirmed:globalStatusDiagnostics.liveEvents > 0 || globalStatusDiagnostics.historyEvents > 0});
     }
 
     function startGlobalStatusMonitor() {
@@ -1492,7 +1518,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
             globalStatusDispatcher.subscribe('MESSAGE_CREATE', captureGlobalStatusMessage);
             globalStatusDispatcher.subscribe('LOAD_MESSAGES_SUCCESS', captureLoadedStatusHistory);
             globalStatusMonitorAttached = true;
-            console.log('[super_discord] global MESSAGE_CREATE and LOAD_MESSAGES_SUCCESS monitoring attached.');
+            console.log('[super_discord] global MESSAGE_CREATE and LOAD_MESSAGES_SUCCESS listeners registered; event delivery is not confirmed until diagnostics show incoming events.');
             logStatusDiagnostics(true);
             return true;
         } catch (error) {
