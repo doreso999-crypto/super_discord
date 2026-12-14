@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.18.0
+// @version      1.19.0
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -369,13 +369,23 @@
         .dcsp-toolbar{gap:11px;padding:18px 20px}
         .dcsp-search,.dcsp-sort{font-size:15px;padding:13px 15px}
         .dcsp-list{padding:0 20px 18px}
-        .dcsp-item{gap:15px;padding:16px 17px;margin-bottom:9px}
-        .dcsp-name{font-size:16px}
-        .dcsp-status-client{font-size:18px}
-        .dcsp-status-sender{font-size:13px}
-        .dcsp-status-message{font-size:14px;line-height:1.6}
-        .dcsp-status-meta{font-size:12px}
-        .dcsp-status-kind{font-size:12px;padding:5px 8px}
+        /* Readability pass: apply larger, legible typography to every shortcut card. */
+        .dcsp-item{gap:17px;padding:20px 21px;margin-bottom:12px;min-height:76px}
+        .dcsp-name{font-size:19px;line-height:1.4;white-space:normal;overflow-wrap:anywhere}
+        .dcsp-meta{font-size:15px;line-height:1.6;gap:7px 16px;margin-top:8px}
+        .dcsp-stale-warning{font-size:14px;line-height:1.5}
+        .dcsp-upload-badge{font-size:12px;padding:3px 8px}
+        .dcsp-upload-meta{font-size:13px;line-height:1.5}
+        .dcsp-grip{font-size:20px}
+        .dcsp-action{font-size:14px;padding:9px 11px}
+        .dcsp-unread{font-size:12px;padding:4px 8px}
+        .dcsp-status-client{font-size:20px;line-height:1.4}
+        .dcsp-status-sender{font-size:14px}
+        .dcsp-status-message{font-size:16px;line-height:1.65}
+        .dcsp-status-meta{font-size:14px;line-height:1.6}
+        .dcsp-status-kind{font-size:14px;padding:6px 10px}
+        .dcsp-status-card-date{font-size:14px;padding:5px 10px}
+        .dcsp-status-card-details{font-size:14px}
         .dcsp-empty{font-size:15px;padding:24px}
         .dcsp-add{font-size:15px;padding:14px;margin:12px 20px 18px}
         @media(max-width:700px){
