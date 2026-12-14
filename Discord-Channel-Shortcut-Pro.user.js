@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.14.0';
+    const VERSION = '1.15.0';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -323,6 +323,11 @@
         .dcsp-add{flex-shrink:0;margin:8px 16px 15px;padding:11px 13px;border:1px solid rgba(120,133,245,.35);border-radius:8px;background:var(--dcsp-accent-soft);color:#c4caff;cursor:pointer;font-size:12px;font-weight:600;transition:background .18s ease,border-color .18s ease,transform .18s ease}
         .dcsp-add:hover{background:rgba(120,133,245,.22);border-color:rgba(120,133,245,.65);transform:translateY(-1px)}
         .dcsp-empty{padding:34px 12px;text-align:center;color:var(--dcsp-muted);font-size:13px;line-height:1.6}
+        .dcsp-status-day-divider{display:flex;align-items:center;gap:12px;margin:20px 0 12px;color:#cbd5e1;font-size:13px;font-weight:800;letter-spacing:.08em;white-space:nowrap}
+        .dcsp-status-day-divider:before,.dcsp-status-day-divider:after{content:"";height:1px;background:rgba(148,163,184,.42);flex:1;min-width:12px}
+        .dcsp-status-day-divider span{padding:5px 10px;border:1px solid rgba(148,163,184,.3);border-radius:5px;background:rgba(148,163,184,.1)}
+        .dcsp-status-load-more{display:block;width:100%;margin:14px 0 8px;padding:12px;border:1px solid var(--dcsp-border);border-radius:7px;background:rgba(148,163,184,.1);color:var(--dcsp-text);font-size:13px;font-weight:700;cursor:pointer}
+        .dcsp-status-load-more:hover{background:rgba(148,163,184,.18)}
         .dcsp-status-kind{display:inline-flex;align-items:center;margin-right:8px;padding:3px 7px;border-radius:4px;font-size:9px;font-weight:800;letter-spacing:.05em}
         .dcsp-status-kind.continued{background:rgba(75,139,203,.2);color:#9bcafa}
         .dcsp-status-kind.paused{background:rgba(220,160,55,.2);color:#ffd08a}
@@ -748,6 +753,14 @@
         const statusWeight = entry.status === 'stopped' ? 3 : entry.status === 'paused' ? 2 : 1;
         return ((entry.clientName || extractClientName(entry.content)) ? 100 : 0) + statusWeight;
     }
+    let statusVisibleLimit=20;
+    function statusDayKey(timestamp) {
+        const date=new Date(Number(timestamp)||Date.now());
+        return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+    }
+    function statusDayLabel(timestamp) {
+        return new Date(Number(timestamp)||Date.now()).toLocaleDateString(undefined,{month:'short',day:'2-digit',year:'numeric'}).toUpperCase();
+    }
     function renderStatus() {
         const list=refs.status.list, query=refs.status.search.value.trim(), filter=refs.status.sort.value;
         const order=refs.status.order?.value || 'newest';
@@ -764,7 +777,16 @@
         else entries.sort((a,b)=>(b.timestamp||b.detectedAt||0)-(a.timestamp||a.detectedAt||0));
         list.replaceChildren();
         if(!entries.length){const empty=document.createElement('div');empty.className='dcsp-empty';empty.textContent=data.statusUpdates.length?'No matching client status updates.':'No status updates detected yet. Messages tagged @Dispute Team with a status keyword will appear here.';list.appendChild(empty);return;}
-        entries.forEach(entry=>{
+        const visible=entries.slice(0,statusVisibleLimit);
+        let previousDay='';
+        visible.forEach(entry=>{
+            const timestamp=Number(entry.timestamp || entry.detectedAt || 0);
+            const day=statusDayKey(timestamp);
+            if(day!==previousDay){
+                const divider=document.createElement('div');divider.className='dcsp-status-day-divider';
+                const label=document.createElement('span');label.textContent=statusDayLabel(timestamp);
+                divider.appendChild(label);list.appendChild(divider);previousDay=day;
+            }
             const item=document.createElement('div');item.className='dcsp-item';item.title='Click to open the original Discord message';
             const wrap=document.createElement('div');wrap.className='dcsp-name-wrap';
             const name=document.createElement('div');name.className='dcsp-name';
@@ -774,7 +796,8 @@
             sender.style.fontSize='15px';sender.style.fontWeight='650';sender.style.color='#e5e7eb';sender.style.marginTop='5px';
             const message=document.createElement('div');message.className='dcsp-status-message';message.textContent=entry.content || '';
             const meta=document.createElement('div');meta.className='dcsp-status-meta';
-            meta.textContent=(entry.channelName || 'Unknown channel')+' · '+dateLabel(entry.timestamp || entry.detectedAt)+' · '+(entry.timestamp?new Date(entry.timestamp).toLocaleTimeString():'Time unavailable');
+            const time=Number.isFinite(timestamp)?new Date(timestamp).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):'Time unavailable';
+            meta.textContent=(entry.channelName || 'Unknown channel')+' · '+time;
             wrap.append(name,sender,message,meta);item.appendChild(wrap);
             item.addEventListener('click',()=>{
                 collapse();
@@ -788,6 +811,12 @@
             });
             list.appendChild(item);
         });
+        if(visible.length<entries.length){
+            const more=document.createElement('button');more.type='button';more.className='dcsp-status-load-more';
+            more.textContent='Load older messages ('+(entries.length-visible.length)+' remaining)';
+            more.addEventListener('click',()=>{statusVisibleLimit+=20;renderStatus();});
+            list.appendChild(more);
+        }
     }
     function renderHistory() {
         const list=refs.history.list, query=refs.history.search.value.trim(), mode=refs.history.sort.value;
