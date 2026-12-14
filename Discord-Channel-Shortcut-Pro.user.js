@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.24.0
+// @version      1.24.1
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.24.0';
+    const VERSION = '1.24.1';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -480,7 +480,7 @@
         const nameNode = document.querySelector('[class*="nameTag"] [data-text-variant="body-md/medium"]');
         const name = (nameNode?.textContent || '').trim();
         const target = root.querySelector('#dcsp-user-name-text');
-        if (target && name) target.textContent = name;
+        if (target && name && target.textContent !== name) target.textContent = name;
     }
     updateDiscordProfileName();
     const profileObserver = new MutationObserver(updateDiscordProfileName);
