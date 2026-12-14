@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.24.6
+// @version      1.24.7
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.24.6';
+    const VERSION = '1.24.7';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -350,6 +350,7 @@
         .dcsp-status-card.dcsp-status-unread:hover{background:#3a3f49!important}
         .dcsp-status-mark-read{flex:0 0 auto;padding:8px 10px;border:1px solid rgba(150,156,171,.28);border-radius:7px;background:transparent;color:var(--dcsp-muted);font-size:calc(11px / var(--dcsp-zoom-factor, 1));cursor:pointer}
         .dcsp-status-mark-read:hover{background:rgba(255,255,255,.06);color:#e7e9ef}
+        .dcsp-search-highlight{background:rgba(255,210,90,.28);color:#ffe29a;border-radius:2px;padding:0 1px;font-weight:750}
         .dcsp-status-day-divider{display:flex;align-items:center;gap:12px;margin:20px 0 12px;color:#cbd5e1;font-size:calc(14px / var(--dcsp-zoom-factor, 1));font-weight:800;letter-spacing:.08em;white-space:nowrap}
         .dcsp-status-day-divider:before,.dcsp-status-day-divider:after{content:"";height:1px;background:rgba(148,163,184,.42);flex:1;min-width:12px}
         .dcsp-status-day-divider span{padding:5px 10px;border:1px solid rgba(148,163,184,.3);border-radius:5px;background:rgba(148,163,184,.1)}
