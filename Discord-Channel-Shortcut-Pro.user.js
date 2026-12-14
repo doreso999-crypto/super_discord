@@ -29,6 +29,7 @@
     data.channels = Array.isArray(data.channels) ? data.channels : [];
     data.tickety = Array.isArray(data.tickety) ? data.tickety : [];
     data.history = Array.isArray(data.history) ? data.history : [];
+    data.statusUpdates = Array.isArray(data.statusUpdates) ? data.statusUpdates : [];
     data.position = data.position || { left: window.innerWidth - 74, top: window.innerHeight - 74 };
 
     let localFileHandle = null;
@@ -170,7 +171,7 @@
             const parsed = file.size ? JSON.parse(await file.text()) : null;
             const imported = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
             if (validDatabase(imported)) {
-                data = {...imported,channels:imported.channels,tickety:imported.tickety,history:Array.isArray(imported.history)?imported.history:[],position:imported.position || data.position};
+                data = {...imported,channels:imported.channels,tickety:imported.tickety,history:Array.isArray(imported.history)?imported.history:[],statusUpdates:Array.isArray(imported.statusUpdates)?imported.statusUpdates:[],position:imported.position || data.position};
                 applyPosition();
                 const button = document.getElementById('dcsp-local-db');
                 if (button) button.textContent = 'Local DB Connected';
@@ -322,6 +323,12 @@
         .dcsp-add{flex-shrink:0;margin:8px 16px 15px;padding:11px 13px;border:1px solid rgba(120,133,245,.35);border-radius:8px;background:var(--dcsp-accent-soft);color:#c4caff;cursor:pointer;font-size:12px;font-weight:600;transition:background .18s ease,border-color .18s ease,transform .18s ease}
         .dcsp-add:hover{background:rgba(120,133,245,.22);border-color:rgba(120,133,245,.65);transform:translateY(-1px)}
         .dcsp-empty{padding:34px 12px;text-align:center;color:var(--dcsp-muted);font-size:13px;line-height:1.6}
+        .dcsp-status-kind{display:inline-flex;align-items:center;margin-right:8px;padding:3px 7px;border-radius:4px;font-size:9px;font-weight:800;letter-spacing:.05em}
+        .dcsp-status-kind.continued{background:rgba(75,139,203,.2);color:#9bcafa}
+        .dcsp-status-kind.paused{background:rgba(220,160,55,.2);color:#ffd08a}
+        .dcsp-status-kind.stopped{background:rgba(220,85,95,.2);color:#ffabb1}
+        .dcsp-status-message{margin-top:5px;color:#d2d5dc;font-size:11px;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
+        .dcsp-status-meta{margin-top:5px;color:var(--dcsp-muted);font-size:10px;line-height:1.5}
                 @keyframes dcsp-menu-in{from{opacity:0;transform:translateY(4px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
         @media(max-width:600px){.dcsp-toolbar{flex-wrap:wrap}.dcsp-sort{width:100%}.dcsp-item{align-items:flex-start;flex-wrap:wrap}.dcsp-actions{margin-left:28px}.dcsp-header{padding:13px 14px}.dcsp-header-actions{gap:5px}.dcsp-header-actions .dcsp-action{padding:7px 8px;font-size:11px}}
         @media(prefers-reduced-motion:reduce){#dcsp-panel,.dcsp-item,.dcsp-tab,.dcsp-action,.dcsp-add,#dcsp-toggle,.dcsp-context-menu{animation:none!important;transition:none!important}}
@@ -355,6 +362,7 @@
           <button class="dcsp-tab active" id="dcsp-tab-channels" role="tab" aria-selected="true">Channels</button>
           <button class="dcsp-tab" id="dcsp-tab-tickety" role="tab" aria-selected="false">Tickety<span class="dcsp-notification-dot" id="dcsp-tickety-notification" aria-label="Unread activity or mention"></span></button>
           <button class="dcsp-tab" id="dcsp-tab-history" role="tab" aria-selected="false">History</button>
+          <button class="dcsp-tab" id="dcsp-tab-status" role="tab" aria-selected="false">Client Status</button>
         </div>
         <section class="dcsp-tab-panel active" id="dcsp-channels-panel" role="tabpanel">
           <div class="dcsp-toolbar"><input class="dcsp-search" id="dcsp-search-channels" placeholder="Search" autocomplete="off"><select class="dcsp-sort" id="dcsp-sort-channels"><option value="manual">Manual order</option><option value="newest">Newest created</option><option value="oldest">Oldest created</option><option value="az">Alphabetical A–Z</option><option value="za">Alphabetical Z–A</option></select></div>
@@ -369,6 +377,10 @@
         <section class="dcsp-tab-panel" id="dcsp-history-panel" role="tabpanel">
           <div class="dcsp-toolbar"><input class="dcsp-search" id="dcsp-search-history" placeholder="Search" autocomplete="off"><select class="dcsp-sort" id="dcsp-sort-history"><option value="manual">Newest closed</option><option value="oldest">Oldest closed</option><option value="az">Alphabetical A–Z</option><option value="za">Alphabetical Z–A</option></select></div>
           <div class="dcsp-list" id="dcsp-list-history"></div>
+        </section>
+        <section class="dcsp-tab-panel" id="dcsp-status-panel" role="tabpanel">
+          <div class="dcsp-toolbar"><input class="dcsp-search" id="dcsp-search-status" placeholder="Search clients or messages" autocomplete="off"><select class="dcsp-sort" id="dcsp-sort-status"><option value="all">All status updates</option><option value="continued">Continued</option><option value="paused">Paused</option><option value="stopped">Stopped</option></select></div>
+          <div class="dcsp-list" id="dcsp-list-status"></div>
         </section>
       </div>
       <button id="dcsp-toggle" title="Channel Shortcuts"><span id="dcsp-toggle-label">#</span><span class="dcsp-notification-dot" id="dcsp-floating-notification" aria-label="Unread activity or mention"></span></button>`;
@@ -408,7 +420,7 @@
         if (ticketyDot) ticketyDot.classList.toggle('visible', hasTicketyNotifications);
     }
     updateNotificationIndicators();
-    for (const tab of ['channels','tickety','history']) {
+    for (const tab of ['channels','tickety','history','status']) {
         refs[tab] = {
             search: root.querySelector('#dcsp-search-' + tab),
             sort: root.querySelector('#dcsp-sort-' + tab),
@@ -420,7 +432,7 @@
     }
     function activateTab(tab) {
         activeTab = tab;
-        for (const name of ['channels','tickety','history']) {
+        for (const name of ['channels','tickety','history','status']) {
             refs[name].button.classList.toggle('active', name === tab);
             refs[name].button.setAttribute('aria-selected', String(name === tab));
             refs[name].section.classList.toggle('active', name === tab);
@@ -430,6 +442,7 @@
     refs.channels.button.addEventListener('click', () => activateTab('channels'));
     refs.tickety.button.addEventListener('click', () => activateTab('tickety'));
     refs.history.button.addEventListener('click', () => activateTab('history'));
+    refs.status.button.addEventListener('click', () => activateTab('status'));
 
     const pageWindow = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
     // Read thread ownership from Discord's own Flux stores; never infer it from message authors.
@@ -437,7 +450,7 @@
     const setLocationButton = root.querySelector('#dcsp-set-location');
     const databaseConnectButton = root.querySelector('#dcsp-db-reconnect');
     function applyImportedDatabase(imported) {
-        data = {...imported,channels:imported.channels,tickety:imported.tickety,history:Array.isArray(imported.history)?imported.history:[],position:imported.position || data.position};
+        data = {...imported,channels:imported.channels,tickety:imported.tickety,history:Array.isArray(imported.history)?imported.history:[],statusUpdates:Array.isArray(imported.statusUpdates)?imported.statusUpdates:[],position:imported.position || data.position};
         applyPosition();
         renderAll();
     }
@@ -543,7 +556,7 @@
             const imported = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
             if (!Array.isArray(imported.channels) || !Array.isArray(imported.tickety) || (imported.history !== undefined && !Array.isArray(imported.history))) throw new Error('This file is not a valid Super Discord database.');
             if (!confirm('Import this database and replace your current Channels, Tickety, History, and panel settings? Export your current database first if you need a backup.')) return;
-            data = { ...imported, channels:imported.channels, tickety:imported.tickety, history:Array.isArray(imported.history)?imported.history:[], position:imported.position || data.position };
+            data = { ...imported, channels:imported.channels, tickety:imported.tickety, history:Array.isArray(imported.history)?imported.history:[], statusUpdates:Array.isArray(imported.statusUpdates)?imported.statusUpdates:[], position:imported.position || data.position };
             applyPosition(); save(); renderAll(); requestAnimationFrame(positionPanel); status.textContent = 'Database imported · v' + VERSION;
             setTimeout(()=>status.textContent='super_discord is running · v'+VERSION,2500);
         } catch (error) { alert('Import failed: ' + error.message); }
@@ -678,6 +691,35 @@
         setTimeout(()=>document.addEventListener('pointerdown',dismiss,true),0);
         document.addEventListener('keydown',escape,true);
     }
+    function renderStatus() {
+        const list=refs.status.list, query=refs.status.search.value.trim(), filter=refs.status.sort.value;
+        let entries=data.statusUpdates.filter(entry => (filter==='all' || entry.status===filter) && (fuzzyMatch(entry.author,query) || fuzzyMatch(entry.channelName,query) || fuzzyMatch(entry.content,query)));
+        entries.sort((a,b)=>(b.timestamp||b.detectedAt||0)-(a.timestamp||a.detectedAt||0));
+        list.replaceChildren();
+        if(!entries.length){const empty=document.createElement('div');empty.className='dcsp-empty';empty.textContent=data.statusUpdates.length?'No matching client status updates.':'No status updates detected yet. Messages tagged @Dispute Team with a status keyword will appear here.';list.appendChild(empty);return;}
+        entries.forEach(entry=>{
+            const item=document.createElement('div');item.className='dcsp-item';item.title='Click to open the original Discord message';
+            const wrap=document.createElement('div');wrap.className='dcsp-name-wrap';
+            const name=document.createElement('div');name.className='dcsp-name';
+            const kind=document.createElement('span');kind.className='dcsp-status-kind '+entry.status;kind.textContent=entry.status.toUpperCase();
+            name.appendChild(kind);name.appendChild(document.createTextNode(entry.author || 'Unknown sender'));
+            const message=document.createElement('div');message.className='dcsp-status-message';message.textContent=entry.content || '';
+            const meta=document.createElement('div');meta.className='dcsp-status-meta';
+            meta.textContent=(entry.channelName || 'Unknown channel')+' · '+dateLabel(entry.timestamp || entry.detectedAt)+' · '+(entry.timestamp?new Date(entry.timestamp).toLocaleTimeString():'Time unavailable');
+            wrap.append(name,message,meta);item.appendChild(wrap);
+            item.addEventListener('click',()=>{
+                collapse();
+                const target='/channels/'+entry.guild+'/'+entry.channelId;
+                if(location.pathname!==target){history.pushState(history.state,'',target);window.dispatchEvent(new PopStateEvent('popstate',{state:history.state}));}
+                const scrollToMessage=()=>{
+                    const node=[...document.querySelectorAll('[data-list-item-id*="chat-messages-"]')].find(el=>(el.getAttribute('data-list-item-id')||'').includes(entry.messageId));
+                    if(node){node.scrollIntoView({block:'center',behavior:'smooth'});node.style.outline='2px solid #8b9bb4';setTimeout(()=>node.style.outline='',1800);}
+                };
+                setTimeout(scrollToMessage,900);
+            });
+            list.appendChild(item);
+        });
+    }
     function renderHistory() {
         const list=refs.history.list, query=refs.history.search.value.trim(), mode=refs.history.sort.value;
         let entries=data.history.filter(e=>fuzzyMatch(e.name,query)).slice();
@@ -706,6 +748,7 @@
     }
     function render(tab) {
         if(tab==='history'){renderHistory();return;}
+        if(tab==='status'){renderStatus();return;}
         const list=refs[tab].list, query=refs[tab].search.value.trim(), mode=refs[tab].sort.value;
         const entries=data[tab].filter(c=>fuzzyMatch(c.name,query)).slice();
         if(mode==='newest') entries.sort((a,b)=>(b.createdAt||b.addedAt||0)-(a.createdAt||a.addedAt||0));
@@ -760,7 +803,7 @@
             list.appendChild(item);
         });
     }
-    function renderAll(){render('channels');render('tickety');renderHistory();updateNotificationIndicators();lastPanelRouteKey = routeKeyNow();}
+    function renderAll(){render('channels');render('tickety');renderHistory();renderStatus();updateNotificationIndicators();lastPanelRouteKey = routeKeyNow();}
     const routeKeyNow = () => { const route=currentRoute(); return route ? route.guild+':'+route.id : ''; };
     let lastPanelRouteKey = routeKeyNow();
     // Discord navigation can change routes without a page reload or popstate event.
@@ -914,14 +957,58 @@
             if (panel.classList.contains('open')) renderAll();
         }
     }
+    function scanClientStatusMessages() {
+        const route=currentRoute();
+        if(!route) return;
+        let changed=false;
+        const messages=document.querySelectorAll('[role="article"][data-list-item-id*="chat-messages-"]');
+        for(const node of messages){
+            const raw=node.getAttribute('data-list-item-id')||'';
+            const ids=raw.match(/chat-messages-(\\d+)-(\\d+)/);
+            if(!ids) continue;
+            const channelId=ids[1], messageId=ids[2];
+            const roleTagged=[...node.querySelectorAll('[class*="roleMention"]')].some(el=>/@Dispute\\s+Team/i.test(el.textContent||''));
+            if(!roleTagged) continue;
+            const contentNode=node.querySelector('[id^="message-content-"]')||node.querySelector('[class*="messageContent"]');
+            const content=(contentNode?.innerText||contentNode?.textContent||'').replace(/\\s+/g,' ').trim();
+            if(!content) continue;
+            let status=null;
+            if(/\\b(?:STOPPED|STOPED|STOP)\\b/i.test(content)) status='stopped';
+            else if(/\\b(?:PAUSED|PAUSE)\\b/i.test(content)) status='paused';
+            else if(/\\b(?:CONTINUED|CONTINUE)\\b/i.test(content)) status='continued';
+            if(!status) continue;
+            const key=String(route.guild)+':'+channelId+':'+messageId;
+            const author=(node.querySelector('[id^="message-username-"]')?.textContent||node.querySelector('[class*="username"]')?.textContent||'Unknown sender').trim();
+            const timeNode=node.querySelector('time[datetime]');
+            const parsedTime=timeNode?.dateTime?Date.parse(timeNode.dateTime):NaN;
+            const timestamp=Number.isFinite(parsedTime)?parsedTime:Date.now();
+            const existing=data.statusUpdates.find(entry=>entry.key===key);
+            const record={key,guild:route.guild,channelId,messageId,channelName:channelName(),author,status,content,timestamp,detectedAt:existing?.detectedAt||Date.now()};
+            if(!existing || existing.status!==status || existing.content!==content || existing.author!==author){
+                if(existing) Object.assign(existing,record);
+                else data.statusUpdates.unshift(record);
+                changed=true;
+            }
+        }
+        if(changed){data.statusUpdates=data.statusUpdates.slice(0,1000);save();if(panel.classList.contains('open')&&activeTab==='status')renderStatus();}
+    }
+    let statusScanQueued=false;
+    function queueClientStatusScan(){
+        if(statusScanQueued)return;
+        statusScanQueued=true;
+        requestAnimationFrame(()=>{statusScanQueued=false;scanClientStatusMessages();});
+    }
     function queueMessageActivityScan() {
         if (messageScanQueued) return;
         messageScanQueued = true;
-        requestAnimationFrame(() => { messageScanQueued = false; scanMessageActivity(); });
+        requestAnimationFrame(() => { messageScanQueued = false; scanMessageActivity(); queueClientStatusScan(); });
     }
-    const messageObserver = new MutationObserver(queueMessageActivityScan);
-    messageObserver.observe(document.body, {subtree:true, childList:true});
+    const messageObserver = new MutationObserver(records=>{
+        if(records.some(record=>record.type==='childList'||record.type==='characterData')){queueMessageActivityScan();queueClientStatusScan();}
+    });
+    messageObserver.observe(document.body, {subtree:true, childList:true, characterData:true});
     scanMessageActivity();
+    queueClientStatusScan();
 
     // Detect unread and mention states from Discord's rendered channel/thread sidebar.
     // Discord renders these as [data-list-item-id="channels___<ID>"], not anchor hrefs.
@@ -1074,7 +1161,7 @@
         const path='/channels/'+entry.guild+'/'+entry.id;
         if(location.pathname!==path){history.pushState(history.state,'',path);window.dispatchEvent(new PopStateEvent('popstate',{state:history.state}));}
     }
-    for(const tab of ['channels','tickety','history']){
+    for(const tab of ['channels','tickety','history','status']){
         refs[tab].search.addEventListener('input',()=>render(tab));
         refs[tab].sort.addEventListener('change',()=>render(tab));
         if (!refs[tab].add) continue;
