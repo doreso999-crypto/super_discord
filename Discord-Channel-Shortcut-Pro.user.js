@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.10.0
+// @version      1.11.0
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.10.0';
+    const VERSION = '1.11.0';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -329,6 +329,7 @@
         .dcsp-status-kind.stopped{background:rgba(220,85,95,.2);color:#ffabb1}
         .dcsp-status-message{margin-top:5px;color:#d2d5dc;font-size:11px;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
         .dcsp-status-meta{margin-top:5px;color:var(--dcsp-muted);font-size:10px;line-height:1.5}
+        .dcsp-status-toolbar{flex-wrap:wrap;gap:7px}.dcsp-status-toolbar .dcsp-search{flex:1 1 210px}.dcsp-status-toolbar .dcsp-sort{flex:0 1 auto}.dcsp-date-filter{min-width:135px;color-scheme:dark}.dcsp-status-client{font-size:14px;font-weight:700;color:#f0f1f4;overflow-wrap:anywhere}.dcsp-status-sender{margin-top:3px;color:var(--dcsp-muted);font-size:10px}.dcsp-status-toolbar .dcsp-date-filter{width:145px}
                 @keyframes dcsp-menu-in{from{opacity:0;transform:translateY(4px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
         @media(max-width:600px){.dcsp-toolbar{flex-wrap:wrap}.dcsp-sort{width:100%}.dcsp-item{align-items:flex-start;flex-wrap:wrap}.dcsp-actions{margin-left:28px}.dcsp-header{padding:13px 14px}.dcsp-header-actions{gap:5px}.dcsp-header-actions .dcsp-action{padding:7px 8px;font-size:11px}}
         @media(prefers-reduced-motion:reduce){#dcsp-panel,.dcsp-item,.dcsp-tab,.dcsp-action,.dcsp-add,#dcsp-toggle,.dcsp-context-menu{animation:none!important;transition:none!important}}
@@ -379,7 +380,7 @@
           <div class="dcsp-list" id="dcsp-list-history"></div>
         </section>
         <section class="dcsp-tab-panel" id="dcsp-status-panel" role="tabpanel">
-          <div class="dcsp-toolbar"><input class="dcsp-search" id="dcsp-search-status" placeholder="Search clients or messages" autocomplete="off"><select class="dcsp-sort" id="dcsp-sort-status"><option value="all">All status updates</option><option value="continued">Continued</option><option value="paused">Paused</option><option value="stopped">Stopped</option></select></div>
+          <div class="dcsp-toolbar dcsp-status-toolbar"><input class="dcsp-search" id="dcsp-search-status" placeholder="Search clients or messages" autocomplete="off"><select class="dcsp-sort" id="dcsp-sort-status"><option value="all">All status updates</option><option value="continued">Continued</option><option value="paused">Paused</option><option value="stopped">Stopped</option></select><select class="dcsp-sort" id="dcsp-status-order"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="relevant">Most relevant</option></select><input class="dcsp-sort dcsp-date-filter" id="dcsp-status-from" type="date" aria-label="From date" title="From date"><input class="dcsp-sort dcsp-date-filter" id="dcsp-status-to" type="date" aria-label="To date" title="To date"></div>
           <div class="dcsp-list" id="dcsp-list-status"></div>
         </section>
       </div>
@@ -429,6 +430,12 @@
             button: root.querySelector('#dcsp-tab-' + tab),
             section: root.querySelector('#dcsp-' + tab + '-panel')
         };
+    }
+    refs.status.order = root.querySelector('#dcsp-status-order');
+    refs.status.from = root.querySelector('#dcsp-status-from');
+    refs.status.to = root.querySelector('#dcsp-status-to');
+    for (const control of [refs.status.order, refs.status.from, refs.status.to]) {
+        control.addEventListener('change', renderStatus);
     }
     function activateTab(tab) {
         activeTab = tab;
@@ -691,10 +698,36 @@
         setTimeout(()=>document.addEventListener('pointerdown',dismiss,true),0);
         document.addEventListener('keydown',escape,true);
     }
+    function extractClientName(content) {
+        const text = String(content || '').replace(/<@&?\d+>/g, ' ').replace(/\s+/g, ' ').trim();
+        const match = text.match(/\b(?:please\s+)?(?:pause|paused|stop|stopped|continue|continued)\b\s+(?:(?:the\s+)?disputes?\s+)?(?:for\s+)?(.+?)\s*[.!?,;:]*$/i);
+        if (!match) return '';
+        let candidate = match[1].replace(/\b(?:please|asap|immediately|thank\s+you|thanks)\b.*$/i, '').trim();
+        candidate = candidate.replace(/^[\s:,-]+|[\s:,-]+$/g, '').replace(/[.!?,;:]+$/g, '').trim();
+        const ignored = new Set(['the','dispute','disputes','for','client','please','asap','immediately']);
+        const parts = candidate.split(/\s+/).filter(Boolean);
+        if (parts.length < 2 || parts.length > 6 || parts.some(part => ignored.has(part.toLowerCase()))) return '';
+        if (!parts.every(part => /^[\p{L}][\p{L}'’-]*$/u.test(part))) return '';
+        return parts.map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(' ');
+    }
+    function statusRelevance(entry) {
+        const statusWeight = entry.status === 'stopped' ? 3 : entry.status === 'paused' ? 2 : 1;
+        return (entry.clientName ? 100 : 0) + statusWeight;
+    }
     function renderStatus() {
         const list=refs.status.list, query=refs.status.search.value.trim(), filter=refs.status.sort.value;
-        let entries=data.statusUpdates.filter(entry => (filter==='all' || entry.status===filter) && (fuzzyMatch(entry.author,query) || fuzzyMatch(entry.channelName,query) || fuzzyMatch(entry.content,query)));
-        entries.sort((a,b)=>(b.timestamp||b.detectedAt||0)-(a.timestamp||a.detectedAt||0));
+        const order=refs.status.order?.value || 'newest';
+        const from=refs.status.from?.value ? new Date(refs.status.from.value+'T00:00:00').getTime() : -Infinity;
+        const to=refs.status.to?.value ? new Date(refs.status.to.value+'T23:59:59.999').getTime() : Infinity;
+        let entries=data.statusUpdates.filter(entry => {
+            const timestamp=Number(entry.timestamp || entry.detectedAt || 0);
+            const clientName=entry.clientName || extractClientName(entry.content);
+            return (filter==='all' || entry.status===filter) && timestamp>=from && timestamp<=to &&
+                (fuzzyMatch(clientName,query) || fuzzyMatch(entry.author,query) || fuzzyMatch(entry.channelName,query) || fuzzyMatch(entry.content,query));
+        }).slice();
+        if(order==='oldest') entries.sort((a,b)=>(a.timestamp||a.detectedAt||0)-(b.timestamp||b.detectedAt||0));
+        else if(order==='relevant') entries.sort((a,b)=>statusRelevance(b)-statusRelevance(a)||(b.timestamp||b.detectedAt||0)-(a.timestamp||a.detectedAt||0));
+        else entries.sort((a,b)=>(b.timestamp||b.detectedAt||0)-(a.timestamp||a.detectedAt||0));
         list.replaceChildren();
         if(!entries.length){const empty=document.createElement('div');empty.className='dcsp-empty';empty.textContent=data.statusUpdates.length?'No matching client status updates.':'No status updates detected yet. Messages tagged @Dispute Team with a status keyword will appear here.';list.appendChild(empty);return;}
         entries.forEach(entry=>{
@@ -702,11 +735,13 @@
             const wrap=document.createElement('div');wrap.className='dcsp-name-wrap';
             const name=document.createElement('div');name.className='dcsp-name';
             const kind=document.createElement('span');kind.className='dcsp-status-kind '+entry.status;kind.textContent=entry.status.toUpperCase();
-            name.appendChild(kind);name.appendChild(document.createTextNode(entry.author || 'Unknown sender'));
+            name.appendChild(kind);
+            const client=document.createElement('div');client.className='dcsp-status-client';client.textContent=entry.clientName || extractClientName(entry.content) || 'Client name not recognized';
+            const sender=document.createElement('div');sender.className='dcsp-status-sender';sender.textContent='Message by '+(entry.author || 'Unknown sender');
             const message=document.createElement('div');message.className='dcsp-status-message';message.textContent=entry.content || '';
             const meta=document.createElement('div');meta.className='dcsp-status-meta';
             meta.textContent=(entry.channelName || 'Unknown channel')+' · '+dateLabel(entry.timestamp || entry.detectedAt)+' · '+(entry.timestamp?new Date(entry.timestamp).toLocaleTimeString():'Time unavailable');
-            wrap.append(name,message,meta);item.appendChild(wrap);
+            wrap.append(name,client,sender,message,meta);item.appendChild(wrap);
             item.addEventListener('click',()=>{
                 collapse();
                 const target='/channels/'+entry.guild+'/'+entry.channelId;
@@ -983,7 +1018,7 @@
             const parsedTime=timeNode?.dateTime?Date.parse(timeNode.dateTime):NaN;
             const timestamp=Number.isFinite(parsedTime)?parsedTime:Date.now();
             const existing=data.statusUpdates.find(entry=>entry.key===key);
-            const record={key,guild:route.guild,channelId,messageId,channelName:channelName(),author,status,content,timestamp,detectedAt:existing?.detectedAt||Date.now()};
+            const record={key,guild:route.guild,channelId,messageId,channelName:channelName(),author,status,content,clientName:extractClientName(content),timestamp,detectedAt:existing?.detectedAt||Date.now()};
             if(!existing || existing.status!==status || existing.content!==content || existing.author!==author){
                 if(existing) Object.assign(existing,record);
                 else data.statusUpdates.unshift(record);
@@ -1103,7 +1138,7 @@
         const resolvedChannelName = route?.id === channelId ? channelName() : ('Channel ' + channelId);
         const record = {
             key, guild: guildId, channelId, messageId,
-            channelName: resolvedChannelName, author, status, content, timestamp,
+            channelName: resolvedChannelName, author, status, content, clientName: extractClientName(content), timestamp,
             detectedAt: existing?.detectedAt || Date.now()
         };
         if (existing) {
