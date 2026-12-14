@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.25.2
+// @version      1.25.3
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.25.2';
+    const VERSION = '1.25.3';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -73,24 +73,37 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
     }
     const validDatabase = value => !!value && typeof value === 'object' && !Array.isArray(value) && Array.isArray(value.channels) && Array.isArray(value.tickety) && (value.history === undefined || Array.isArray(value.history)) && (value.statusUpdates === undefined || Array.isArray(value.statusUpdates));
     const databasePayload = () => ({app:'Super Discord',schemaVersion:1,exportedAt:new Date().toISOString(),data});
+    let databaseWriteRevision = 0;
     async function writeExternalDatabase() {
-        if (!localFileHandle) { externalDatabaseDirty = true; setDatabaseStatus('disconnected', 'changes saved in browser only'); return false; }
+        const handle = localFileHandle;
+        if (!handle) { externalDatabaseDirty = true; setDatabaseStatus('disconnected', 'changes saved in browser only'); return false; }
         externalDatabaseDirty = true;
+        const revision = ++databaseWriteRevision;
         const snapshot = JSON.stringify(databasePayload(),null,2);
         fileWriteQueue = fileWriteQueue.catch(() => {}).then(async () => {
-            const writable = await localFileHandle.createWritable();
-            await writable.write(snapshot);
-            await writable.close();
+            const writable = await handle.createWritable();
+            try {
+                await writable.write(snapshot);
+                await writable.close();
+            } catch (error) {
+                try { await writable.abort(); } catch {}
+                throw error;
+            }
         });
         try {
             await fileWriteQueue;
-            externalDatabaseDirty = false;
-            setDatabaseStatus('connected', 'all changes saved');
+            if (revision === databaseWriteRevision) {
+                externalDatabaseDirty = false;
+                setDatabaseStatus('connected', 'all changes saved');
+            }
             return true;
         } catch (error) {
             console.error('[super_discord] local database write failed:',error);
-            setDatabaseStatus('failed', 'write error');
-            statusMessage('Local file save failed — browser backup retained; reconnect required');
+            if (revision === databaseWriteRevision) {
+                externalDatabaseDirty = true;
+                setDatabaseStatus('failed', 'write error');
+                statusMessage('Local file save failed — browser backup retained; reconnect required');
+            }
             return false;
         }
     }
