@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.26.3
+// @version      1.26.4
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -551,14 +551,24 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         function addEntry(){
             const raw=input.value.trim().replace(/^@+/,'');
             if(!raw){feedback.textContent='Enter a username or user ID.';feedback.style.color='#ff9da5';return;}
-            if(!/^[\w.]{2,32}$/.test(raw)&&!/^\d{17,20}$/.test(raw)){feedback.textContent='Invalid format. Use a Discord username or 17–20 digit user ID.';feedback.style.color='#ff9da5';return;}
+            if(raw.length>64){feedback.textContent='Entry is too long (maximum 64 characters).';feedback.style.color='#ff9da5';return;}
             const normalized=normalizeDiscordUsername(raw);
+            if(!normalized){feedback.textContent='Enter a valid username or user ID.';feedback.style.color='#ff9da5';return;}
             if(data.excludedStatusUsers.some(item=>normalizeDiscordUsername(item)===normalized)){feedback.textContent=raw+' is already in the list.';feedback.style.color='#ffcf7d';return;}
-            const savedValue=/^\d{17,20}$/.test(raw)?raw:normalized;
-            data.excludedStatusUsers.push(savedValue);save();input.value='';renderList();
-            feedback.textContent='Added '+savedValue+' successfully.';feedback.style.color='#78dfa6';
-            showToast('Added '+savedValue+' to Client Status Exclusions.');
-            input.focus();
+            try {
+                data.excludedStatusUsers.push(/^\d{17,20}$/.test(raw)?raw:normalized);
+                save();
+                input.value='';
+                renderList();
+                feedback.textContent='Added '+normalized+' successfully.';
+                feedback.style.color='#78dfa6';
+                showToast('Added '+normalized+' to Client Status Exclusions.');
+                input.focus();
+            } catch(error) {
+                console.error('[super_discord] failed to add status exclusion:',error);
+                feedback.textContent='Could not save this entry. Check the console for details.';
+                feedback.style.color='#ff9da5';
+            }
         }
         add.addEventListener('click',addEntry);input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();addEntry();}});
         const dismiss=()=>overlay.remove();close.addEventListener('click',dismiss);overlay.addEventListener('click',event=>{if(event.target===overlay)dismiss();});
