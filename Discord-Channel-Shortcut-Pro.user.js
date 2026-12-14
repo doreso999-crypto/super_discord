@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.20.0
+// @version      1.21.0
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.20.0';
+    const VERSION = '1.21.0';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -325,16 +325,16 @@
         .dcsp-add{flex-shrink:0;margin:8px 16px 15px;padding:11px 13px;border:1px solid rgba(120,133,245,.35);border-radius:8px;background:var(--dcsp-accent-soft);color:#c4caff;cursor:pointer;font-size:12px;font-weight:600;transition:background .18s ease,border-color .18s ease,transform .18s ease}
         .dcsp-add:hover{background:rgba(120,133,245,.22);border-color:rgba(120,133,245,.65);transform:translateY(-1px)}
         .dcsp-empty{padding:34px 12px;text-align:center;color:var(--dcsp-muted);font-size:13px;line-height:1.6}
-        .dcsp-status-card{background:#fff!important;color:#17191f!important;border:0!important;border-radius:8px!important;box-shadow:none!important;padding:18px 20px!important;margin-bottom:10px!important}
-        .dcsp-status-card:hover{background:#f4f5f7!important;border:0!important}
-        .dcsp-status-card .dcsp-status-client{color:#17191f!important;font-size:19px!important;font-weight:750!important}
+        .dcsp-status-card{background:var(--dcsp-surface)!important;color:var(--dcsp-text)!important;border:1px solid transparent!important;border-radius:9px!important;box-shadow:none!important;padding:18px 20px!important;margin-bottom:10px!important}
+        .dcsp-status-card:hover{background:#30343e!important;border-color:rgba(255,255,255,.075)!important}
+        .dcsp-status-card .dcsp-status-client{color:#f0f1f5!important;font-size:19px!important;font-weight:750!important}
         .dcsp-status-heading{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
-        .dcsp-status-card .dcsp-status-message{color:#252932!important;font-size:15px!important;line-height:1.55!important;margin-top:8px}
-        .dcsp-status-card .dcsp-status-card-date,.dcsp-status-card .dcsp-status-card-details{color:#4b505b!important;font-size:13px!important}
+        .dcsp-status-card .dcsp-status-message{color:#d7dae3!important;font-size:15px!important;line-height:1.55!important;margin-top:8px}
+        .dcsp-status-card .dcsp-status-card-date,.dcsp-status-card .dcsp-status-card-details{color:#aeb4c1!important;font-size:13px!important}
         .dcsp-status-card .dcsp-status-card-date{padding:0!important;border:0!important;background:transparent!important;font-weight:700!important}
         .dcsp-status-card .dcsp-status-kind{font-size:12px!important}
-        .dcsp-status-card.dcsp-status-unread{box-shadow:inset 5px 0 0 #3478f6,0 0 0 2px rgba(52,120,246,.22)!important;background:#fff!important}
-        .dcsp-status-card.dcsp-status-unread .dcsp-status-client:after{content:'UNREAD';display:inline-block;margin-left:9px;padding:3px 7px;border-radius:4px;background:#e8f0ff;color:#1858bd;font-size:10px;letter-spacing:.06em;vertical-align:middle}
+        .dcsp-status-card.dcsp-status-unread{background:#343943!important;border-color:transparent!important;box-shadow:none!important}
+        .dcsp-status-card.dcsp-status-unread:hover{background:#3b414c!important}
         .dcsp-status-mark-read{flex:0 0 auto;padding:8px 10px;border:1px solid rgba(150,156,171,.28);border-radius:7px;background:transparent;color:var(--dcsp-muted);font-size:11px;cursor:pointer}
         .dcsp-status-mark-read:hover{background:rgba(255,255,255,.06);color:#e7e9ef}
         .dcsp-status-day-divider{display:flex;align-items:center;gap:12px;margin:20px 0 12px;color:#cbd5e1;font-size:14px;font-weight:800;letter-spacing:.08em;white-space:nowrap}
@@ -805,7 +805,7 @@
     }
     function statusRelevance(entry) {
         const statusWeight = entry.status === 'stopped' ? 3 : entry.status === 'paused' ? 2 : 1;
-        return ((entry.clientName || extractClientName(entry.content)) ? 100 : 0) + statusWeight;
+        return statusWeight;
     }
     let statusVisibleLimit=20;
     function statusDayKey(timestamp) {
@@ -846,7 +846,7 @@
             const wrap=document.createElement('div');wrap.className='dcsp-name-wrap';
             const heading=document.createElement('div');heading.className='dcsp-status-heading';
             const kind=document.createElement('span');kind.className='dcsp-status-kind '+entry.status;kind.textContent=entry.status==='paused'?'PAUSE':entry.status==='stopped'?'STOP':'CONTINUE';
-            const client=document.createElement('span');client.className='dcsp-status-client';client.textContent=entry.clientName || extractClientName(entry.content) || 'Unknown client';
+            const client=document.createElement('span');client.className='dcsp-status-client';client.textContent=entry.author || 'Unknown sender';
             heading.append(kind,client);
             const message=document.createElement('div');message.className='dcsp-status-message';const fullContent=String(entry.content||'').replace(/\\s+/g,' ').trim();
             message.textContent=fullContent.length>100?fullContent.slice(0,100).trimEnd()+'.....':fullContent;
@@ -1164,7 +1164,7 @@
             const timeNode=node.querySelector('time[datetime]');
             const parsedTime=timeNode?.dateTime?Date.parse(timeNode.dateTime):NaN;
             const timestamp=Number.isFinite(parsedTime)?parsedTime:Date.now();
-            const record={key,guild:route.guild,channelId,messageId,channelName:channelName(),author,status,content,clientName:extractClientName(content),timestamp,detectedAt:Date.now()};
+            const record={key,guild:route.guild,channelId,messageId,channelName:channelName(),author,status,content,timestamp,detectedAt:Date.now()};
             changed=upsertStatusMessage(record)||changed;
         }
         if(changed){data.statusUpdates=data.statusUpdates.slice(0,1000);save();if(panel.classList.contains('open')&&activeTab==='status')renderStatus();}
@@ -1279,7 +1279,7 @@
         const resolvedChannelName = route?.id === channelId ? channelName() : ('Channel ' + channelId);
         const record = {
             key, guild: guildId, channelId, messageId,
-            channelName: resolvedChannelName, author, status, content, clientName: extractClientName(content), timestamp,
+            channelName: resolvedChannelName, author, status, content, timestamp,
             detectedAt: Date.now()
         };
         if (!upsertStatusMessage(record)) return;
