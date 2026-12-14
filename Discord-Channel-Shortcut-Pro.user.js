@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.26.4
+// @version      1.26.5
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.26.3';
+    const VERSION = '1.26.5';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -555,20 +555,30 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
             const normalized=normalizeDiscordUsername(raw);
             if(!normalized){feedback.textContent='Enter a valid username or user ID.';feedback.style.color='#ff9da5';return;}
             if(data.excludedStatusUsers.some(item=>normalizeDiscordUsername(item)===normalized)){feedback.textContent=raw+' is already in the list.';feedback.style.color='#ffcf7d';return;}
+            const savedValue=/^\d{17,20}$/.test(raw)?raw:normalized;
+            data.excludedStatusUsers.push(savedValue);
             try {
-                data.excludedStatusUsers.push(/^\d{17,20}$/.test(raw)?raw:normalized);
-                save();
-                input.value='';
-                renderList();
-                feedback.textContent='Added '+normalized+' successfully.';
-                feedback.style.color='#78dfa6';
-                showToast('Added '+normalized+' to Client Status Exclusions.');
-                input.focus();
+                // Persist this setting directly before refreshing unrelated UI indicators.
+                localStorage.setItem(KEY, JSON.stringify(data));
+                externalDatabaseDirty = true;
+                if (localFileHandle) {
+                    try { writeExternalDatabase(); } catch(error) { console.error('[super_discord] external DB sync failed:',error); }
+                }
             } catch(error) {
-                console.error('[super_discord] failed to add status exclusion:',error);
-                feedback.textContent='Could not save this entry. Check the console for details.';
+                data.excludedStatusUsers.pop();
+                console.error('[super_discord] failed to persist status exclusion:',error);
+                feedback.textContent='Browser storage rejected the change. Check site storage permissions or available space.';
                 feedback.style.color='#ff9da5';
+                return;
             }
+            input.value='';
+            renderList();
+            feedback.textContent='Added '+savedValue+'. Saved in browser storage.';
+            feedback.style.color='#78dfa6';
+            try { updateNotificationIndicators(); } catch(error) { console.warn('[super_discord] notification refresh failed:',error); }
+            try { if (localFileHandle) writeExternalDatabase(); } catch(error) { console.warn('[super_discord] external database sync failed:',error); }
+            showToast('Added '+savedValue+' to Client Status Exclusions.');
+            input.focus();
         }
         add.addEventListener('click',addEntry);input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();addEntry();}});
         const dismiss=()=>overlay.remove();close.addEventListener('click',dismiss);overlay.addEventListener('click',event=>{if(event.target===overlay)dismiss();});
