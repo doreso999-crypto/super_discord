@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.12.0';
+    const VERSION = '1.13.0';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -770,12 +770,12 @@
             const name=document.createElement('div');name.className='dcsp-name';
             const kind=document.createElement('span');kind.className='dcsp-status-kind '+entry.status;kind.textContent=entry.status.toUpperCase();
             name.appendChild(kind);
-            const client=document.createElement('div');client.className='dcsp-status-client';client.textContent=entry.clientName || extractClientName(entry.content) || 'Client name not recognized';
-            const sender=document.createElement('div');sender.className='dcsp-status-sender';sender.textContent='Message by '+(entry.author || 'Unknown sender');
+            const sender=document.createElement('div');sender.className='dcsp-status-sender';sender.textContent=entry.author || 'Unknown sender';
+            sender.style.fontSize='15px';sender.style.fontWeight='650';sender.style.color='#e5e7eb';sender.style.marginTop='5px';
             const message=document.createElement('div');message.className='dcsp-status-message';message.textContent=entry.content || '';
             const meta=document.createElement('div');meta.className='dcsp-status-meta';
             meta.textContent=(entry.channelName || 'Unknown channel')+' · '+dateLabel(entry.timestamp || entry.detectedAt)+' · '+(entry.timestamp?new Date(entry.timestamp).toLocaleTimeString():'Time unavailable');
-            wrap.append(name,client,sender,message,meta);item.appendChild(wrap);
+            wrap.append(name,sender,message,meta);item.appendChild(wrap);
             item.addEventListener('click',()=>{
                 collapse();
                 const target='/channels/'+entry.guild+'/'+entry.channelId;
