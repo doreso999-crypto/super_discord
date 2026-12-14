@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.24.5
+// @version      1.24.6
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.24.5';
+    const VERSION = '1.24.6';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -929,6 +929,27 @@
         return statusWeight;
     }
     let statusVisibleLimit=20;
+    function appendSearchHighlight(container, value, query) {
+        const source=String(value ?? '');
+        const term=String(query ?? '').trim();
+        container.replaceChildren();
+        if(!term){container.textContent=source;return;}
+        const escaped=term.replace(/[.*+?^${}()|[\]\\]/g,'\\    function statusDayKey(timestamp) {');
+        let expression;
+        try { expression=new RegExp(escaped,'gi'); } catch (_) { container.textContent=source; return; }
+        let cursor=0, match;
+        while((match=expression.exec(source))!==null){
+            if(match.index>cursor) container.appendChild(document.createTextNode(source.slice(cursor,match.index)));
+            const mark=document.createElement('mark');
+            mark.className='dcsp-search-highlight';
+            mark.textContent=match[0];
+            container.appendChild(mark);
+            cursor=match.index+match[0].length;
+            if(!match[0].length) expression.lastIndex++;
+        }
+        if(cursor<source.length) container.appendChild(document.createTextNode(source.slice(cursor)));
+        if(!container.childNodes.length) container.textContent=source;
+    }
     function statusDayKey(timestamp) {
         const date=new Date(Number(timestamp)||Date.now());
         return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
@@ -967,10 +988,10 @@
             const wrap=document.createElement('div');wrap.className='dcsp-name-wrap';
             const heading=document.createElement('div');heading.className='dcsp-status-heading';
             const kind=document.createElement('span');kind.className='dcsp-status-kind '+entry.status;kind.textContent=entry.status==='paused'?'PAUSE':entry.status==='stopped'?'STOP':'CONTINUE';
-            const client=document.createElement('span');client.className='dcsp-status-client';client.textContent=entry.author || 'Unknown sender';
+            const client=document.createElement('span');client.className='dcsp-status-client';appendSearchHighlight(client,entry.author || 'Unknown sender',query);
             heading.append(kind,client);
             const message=document.createElement('div');message.className='dcsp-status-message';const fullContent=String(entry.content||'').replace(/\\s+/g,' ').trim();
-            message.textContent=fullContent.length>100?fullContent.slice(0,100).trimEnd()+'.....':fullContent;
+            appendSearchHighlight(message,fullContent.length>100?fullContent.slice(0,100).trimEnd()+'.....':fullContent,query);
             message.title=fullContent;
             const meta=document.createElement('div');meta.className='dcsp-status-meta';
             const date=document.createElement('span');date.className='dcsp-status-card-date';date.textContent=dateLabel(timestamp);
@@ -1005,10 +1026,17 @@
         else if(mode==='manual') entries.sort((a,b)=>(b.closedAt||0)-(a.closedAt||0));
         list.replaceChildren();
         if(!entries.length){const empty=document.createElement('div');empty.className='dcsp-empty';empty.textContent=data.history.length?'No matching history entries.':'No closed shortcuts yet. Closed Tickety items will appear here.';list.appendChild(empty);return;}
+        let previousDay='';
         entries.forEach(entry=>{
+            const day=statusDayKey(entry.closedAt);
+            if(day!==previousDay){
+                const divider=document.createElement('div');divider.className='dcsp-status-day-divider';
+                const label=document.createElement('span');label.textContent=statusDayLabel(entry.closedAt);
+                divider.appendChild(label);list.appendChild(divider);previousDay=day;
+            }
             const item=document.createElement('div');item.className='dcsp-item';item.title='Click to visit this closed channel';
             const wrap=document.createElement('div');wrap.className='dcsp-name-wrap';
-            const name=document.createElement('div');name.className='dcsp-name';name.textContent=entry.name;name.title=entry.name;
+            const name=document.createElement('div');name.className='dcsp-name';appendSearchHighlight(name,entry.name,query);name.title=entry.name;
             const meta=document.createElement('div');meta.className='dcsp-meta';
             meta.textContent='Closed: '+dateLabel(entry.closedAt)+' ('+relativeAge(entry.closedAt)+') · From: '+(entry.sourceTab==='tickety'?'Tickety':'Channels');
             wrap.append(name,meta);
