@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.19.0
+// @version      1.20.0
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.19.0';
+    const VERSION = '1.20.0';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -323,11 +323,22 @@
         .dcsp-add{flex-shrink:0;margin:8px 16px 15px;padding:11px 13px;border:1px solid rgba(120,133,245,.35);border-radius:8px;background:var(--dcsp-accent-soft);color:#c4caff;cursor:pointer;font-size:12px;font-weight:600;transition:background .18s ease,border-color .18s ease,transform .18s ease}
         .dcsp-add:hover{background:rgba(120,133,245,.22);border-color:rgba(120,133,245,.65);transform:translateY(-1px)}
         .dcsp-empty{padding:34px 12px;text-align:center;color:var(--dcsp-muted);font-size:13px;line-height:1.6}
+        .dcsp-status-card{background:#fff!important;color:#17191f!important;border:0!important;border-radius:8px!important;box-shadow:none!important;padding:18px 20px!important;margin-bottom:10px!important}
+        .dcsp-status-card:hover{background:#f4f5f7!important;border:0!important}
+        .dcsp-status-card .dcsp-status-client{color:#17191f!important;font-size:19px!important;font-weight:750!important}
+        .dcsp-status-heading{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+        .dcsp-status-card .dcsp-status-message{color:#252932!important;font-size:15px!important;line-height:1.55!important;margin-top:8px}
+        .dcsp-status-card .dcsp-status-card-date,.dcsp-status-card .dcsp-status-card-details{color:#4b505b!important;font-size:13px!important}
+        .dcsp-status-card .dcsp-status-card-date{padding:0!important;border:0!important;background:transparent!important;font-weight:700!important}
+        .dcsp-status-card .dcsp-status-kind{font-size:12px!important}
+        .dcsp-status-card.dcsp-status-unread{box-shadow:inset 5px 0 0 #3478f6,0 0 0 2px rgba(52,120,246,.22)!important;background:#fff!important}
+        .dcsp-status-card.dcsp-status-unread .dcsp-status-client:after{content:'UNREAD';display:inline-block;margin-left:9px;padding:3px 7px;border-radius:4px;background:#e8f0ff;color:#1858bd;font-size:10px;letter-spacing:.06em;vertical-align:middle}
+        .dcsp-status-mark-read{flex:0 0 auto;padding:8px 10px;border:1px solid rgba(150,156,171,.28);border-radius:7px;background:transparent;color:var(--dcsp-muted);font-size:11px;cursor:pointer}
+        .dcsp-status-mark-read:hover{background:rgba(255,255,255,.06);color:#e7e9ef}
         .dcsp-status-day-divider{display:flex;align-items:center;gap:12px;margin:20px 0 12px;color:#cbd5e1;font-size:14px;font-weight:800;letter-spacing:.08em;white-space:nowrap}
         .dcsp-status-day-divider:before,.dcsp-status-day-divider:after{content:"";height:1px;background:rgba(148,163,184,.42);flex:1;min-width:12px}
         .dcsp-status-day-divider span{padding:5px 10px;border:1px solid rgba(148,163,184,.3);border-radius:5px;background:rgba(148,163,184,.1)}
-        .dcsp-status-load-more{display:block;width:100%;margin:14px 0 8px;padding:12px;border:1px solid var(--dcsp-border);border-radius:7px;background:rgba(148,163,184,.1);color:var(--dcsp-text);font-size:13px;font-weight:700;cursor:pointer}
-        .dcsp-status-load-more:hover{background:rgba(148,163,184,.18)}
+        .dcsp-status-load-more{display:block;width:100%;margin:14px 0 8px;padding:12px 4px;color:#9da4b2;text-align:center;font-size:12px;font-weight:500}
         .dcsp-status-kind{display:inline-flex;align-items:center;margin-right:8px;padding:4px 9px;border-radius:5px;font-size:11px;font-weight:800;letter-spacing:.05em}
         .dcsp-status-kind.continued{background:rgba(75,139,203,.2);color:#9bcafa}
         .dcsp-status-kind.paused{background:rgba(220,160,55,.2);color:#ffd08a}
@@ -425,7 +436,7 @@
           <div class="dcsp-list" id="dcsp-list-history"></div>
         </section>
         <section class="dcsp-tab-panel" id="dcsp-status-panel" role="tabpanel">
-          <div class="dcsp-toolbar dcsp-status-toolbar"><input class="dcsp-search" id="dcsp-search-status" placeholder="Search clients or messages" autocomplete="off"><select class="dcsp-sort" id="dcsp-sort-status"><option value="all">All status updates</option><option value="continued">Continued</option><option value="paused">Paused</option><option value="stopped">Stopped</option></select><select class="dcsp-sort" id="dcsp-status-order"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="relevant">Most relevant</option></select><input class="dcsp-sort dcsp-date-filter" id="dcsp-status-from" type="date" aria-label="From date" title="From date"><input class="dcsp-sort dcsp-date-filter" id="dcsp-status-to" type="date" aria-label="To date" title="To date"></div>
+          <div class="dcsp-toolbar dcsp-status-toolbar"><input class="dcsp-search" id="dcsp-search-status" placeholder="Search" autocomplete="off"><select class="dcsp-sort" id="dcsp-status-order" aria-label="Sort"><option value="newest">Sort</option><option value="oldest">Oldest first</option><option value="relevant">Most relevant</option></select><select class="dcsp-sort" id="dcsp-sort-status" aria-label="Filter"><option value="all">Filter</option><option value="paused">Pause</option><option value="stopped">Stop</option><option value="continued">Continue</option></select><input class="dcsp-sort dcsp-date-filter" id="dcsp-status-date" type="date" aria-label="Date" title="Date"><button type="button" class="dcsp-status-mark-read" id="dcsp-status-mark-read">Mark all as read</button></div>
           <div class="dcsp-list" id="dcsp-list-status"></div>
         </section>
       </div>
@@ -477,11 +488,28 @@
         };
     }
     refs.status.order = root.querySelector('#dcsp-status-order');
-    refs.status.from = root.querySelector('#dcsp-status-from');
-    refs.status.to = root.querySelector('#dcsp-status-to');
-    for (const control of [refs.status.order, refs.status.from, refs.status.to]) {
-        control.addEventListener('change', renderStatus);
-    }
+    refs.status.date = root.querySelector('#dcsp-status-date');
+    refs.status.markRead = root.querySelector('#dcsp-status-mark-read');
+    refs.status.order.addEventListener('change', () => { statusVisibleLimit=20; renderStatus(); });
+    refs.status.date.addEventListener('change', () => { statusVisibleLimit=20; renderStatus(); });
+    refs.status.markRead.addEventListener('click', () => {
+        let changed = false;
+        for (const entry of data.statusUpdates) {
+            if (!entry.read) { entry.read = true; changed = true; }
+        }
+        if (changed) save();
+        renderStatus();
+    });
+    let statusScrollLoading = false;
+    refs.status.list.addEventListener('scroll', () => {
+        const node=refs.status.list;
+        if(statusScrollLoading || statusVisibleLimit>=data.statusUpdates.length) return;
+        if(node.scrollTop+node.clientHeight<node.scrollHeight-90) return;
+        statusScrollLoading=true;
+        statusVisibleLimit+=10;
+        renderStatus();
+        requestAnimationFrame(()=>{statusScrollLoading=false;});
+    });
     function activateTab(tab) {
         activeTab = tab;
         for (const name of ['channels','tickety','history','status']) {
@@ -788,19 +816,20 @@
     function renderStatus() {
         const list=refs.status.list, query=refs.status.search.value.trim(), filter=refs.status.sort.value;
         const order=refs.status.order?.value || 'newest';
-        const from=refs.status.from?.value ? new Date(refs.status.from.value+'T00:00:00').getTime() : -Infinity;
-        const to=refs.status.to?.value ? new Date(refs.status.to.value+'T23:59:59.999').getTime() : Infinity;
+        const selectedDate=refs.status.date?.value ? new Date(refs.status.date.value+'T00:00:00').getTime() : null;
+        const dayEnd=selectedDate===null ? null : selectedDate+86400000;
         let entries=data.statusUpdates.filter(entry => {
             const timestamp=Number(entry.timestamp || entry.detectedAt || 0);
             const clientName=entry.clientName || extractClientName(entry.content);
-            return (filter==='all' || entry.status===filter) && timestamp>=from && timestamp<=to &&
+            return (filter==='all' || entry.status===filter) &&
+                (selectedDate===null || (timestamp>=selectedDate && timestamp<dayEnd)) &&
                 (fuzzyMatch(clientName,query) || fuzzyMatch(entry.author,query) || fuzzyMatch(entry.channelName,query) || fuzzyMatch(entry.content,query));
         }).slice();
         if(order==='oldest') entries.sort((a,b)=>(a.timestamp||a.detectedAt||0)-(b.timestamp||b.detectedAt||0));
         else if(order==='relevant') entries.sort((a,b)=>statusRelevance(b)-statusRelevance(a)||(b.timestamp||b.detectedAt||0)-(a.timestamp||a.detectedAt||0));
         else entries.sort((a,b)=>(b.timestamp||b.detectedAt||0)-(a.timestamp||a.detectedAt||0));
         list.replaceChildren();
-        if(!entries.length){const empty=document.createElement('div');empty.className='dcsp-empty';empty.textContent=data.statusUpdates.length?'No matching client status updates.':'No status updates detected yet. Messages tagged @Dispute Team with a status keyword will appear here.';list.appendChild(empty);return;}
+        if(!entries.length){const empty=document.createElement('div');empty.className='dcsp-empty';empty.textContent=data.statusUpdates.length?'No matching status entries.':'No status entries detected yet. Messages tagged @Dispute Team with a status keyword will appear here.';list.appendChild(empty);return;}
         const visible=entries.slice(0,statusVisibleLimit);
         let previousDay='';
         visible.forEach(entry=>{
@@ -811,22 +840,23 @@
                 const label=document.createElement('span');label.textContent=statusDayLabel(timestamp);
                 divider.appendChild(label);list.appendChild(divider);previousDay=day;
             }
-            const item=document.createElement('div');item.className='dcsp-item';item.title='Click to open the original Discord message';
+            const item=document.createElement('div');item.className='dcsp-item dcsp-status-card'+(entry.read===true?'':' dcsp-status-unread');item.title='Click to open the original Discord message';
             const wrap=document.createElement('div');wrap.className='dcsp-name-wrap';
-            const name=document.createElement('div');name.className='dcsp-name';
-            const kind=document.createElement('span');kind.className='dcsp-status-kind '+entry.status;kind.textContent=entry.status.toUpperCase();
-            name.appendChild(kind);
-            const sender=document.createElement('div');sender.className='dcsp-status-sender';sender.textContent=entry.author || 'Unknown sender';
-            sender.style.fontSize='17px';sender.style.fontWeight='650';sender.style.color='#e5e7eb';sender.style.marginTop='5px';
-            const message=document.createElement('div');message.className='dcsp-status-message';message.textContent=entry.content || '';
+            const heading=document.createElement('div');heading.className='dcsp-status-heading';
+            const kind=document.createElement('span');kind.className='dcsp-status-kind '+entry.status;kind.textContent=entry.status==='paused'?'PAUSE':entry.status==='stopped'?'STOP':'CONTINUE';
+            const client=document.createElement('span');client.className='dcsp-status-client';client.textContent=entry.clientName || extractClientName(entry.content) || 'Unknown client';
+            heading.append(kind,client);
+            const message=document.createElement('div');message.className='dcsp-status-message';const fullContent=String(entry.content||'').replace(/\\s+/g,' ').trim();
+            message.textContent=fullContent.length>100?fullContent.slice(0,100).trimEnd()+'.....':fullContent;
+            message.title=fullContent;
             const meta=document.createElement('div');meta.className='dcsp-status-meta';
             const date=document.createElement('span');date.className='dcsp-status-card-date';date.textContent=dateLabel(timestamp);
-            const details=document.createElement('span');details.className='dcsp-status-card-details';
-            const time=Number.isFinite(timestamp)?new Date(timestamp).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):'Time unavailable';
-            details.textContent=(entry.channelName || 'Unknown channel')+' · '+time;
-            meta.append(date,details);
-            wrap.append(name,sender,message,meta);item.appendChild(wrap);
+            const channel=document.createElement('span');channel.className='dcsp-status-card-details';channel.textContent=entry.channelName||'Unknown channel';
+            const time=document.createElement('span');time.className='dcsp-status-card-details';time.textContent=Number.isFinite(timestamp)?new Date(timestamp).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):'Time unavailable';
+            meta.append(date,channel,time);
+            wrap.append(heading,message,meta);item.appendChild(wrap);
             item.addEventListener('click',()=>{
+                entry.read=true;save();item.classList.remove('dcsp-status-unread');
                 collapse();
                 const target='/channels/'+entry.guild+'/'+entry.channelId;
                 if(location.pathname!==target){history.pushState(history.state,'',target);window.dispatchEvent(new PopStateEvent('popstate',{state:history.state}));}
@@ -839,9 +869,7 @@
             list.appendChild(item);
         });
         if(visible.length<entries.length){
-            const more=document.createElement('button');more.type='button';more.className='dcsp-status-load-more';
-            more.textContent='Load older messages ('+(entries.length-visible.length)+' remaining)';
-            more.addEventListener('click',()=>{statusVisibleLimit+=20;renderStatus();});
+            const more=document.createElement('div');more.className='dcsp-status-load-more';more.textContent='Scroll down to load another 10';
             list.appendChild(more);
         }
     }
@@ -1097,7 +1125,8 @@
         if(existing){
             const changed=existing.status!==record.status || existing.content!==record.content || existing.author!==record.author ||
                 existing.channelName!==record.channelName;
-            Object.assign(existing,record,{detectedAt:existing.detectedAt||record.detectedAt});
+            const readState = existing.read === true;
+            Object.assign(existing,record,{read:readState,detectedAt:existing.detectedAt||record.detectedAt});
             return changed || matches.length>0;
         }
         data.statusUpdates.unshift(record);
