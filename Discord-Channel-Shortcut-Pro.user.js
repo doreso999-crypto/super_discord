@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.27.0
+// @version      1.27.1
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.27.0';
+    const VERSION = '1.27.1';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -1297,6 +1297,8 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
             if (panel.classList.contains('open')) renderAll();
         }
     }
+    // Explicit sender exclusions for status detection only.
+    const excludedStatusAuthorIds = new Set(['1405873637378228301']);
     // Dispute Team roster is used only to identify mentions in Activities.
     const disputeTeamUsernames = new Set(['danlandicho','illoisa17_11843','liberthy','thor020132','eva022947','doreso999','jheamarie','khiel0801_40465','ghen0450']);
     function normalizeDiscordUsername(value) {
@@ -1341,7 +1343,10 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
             if(!contentNode) continue;
             const content=(contentNode.innerText||contentNode.textContent||'').replace(/\s+/g,' ').trim();
             if(!content) continue;
-            const authorId = String(node.getAttribute('data-author-id') || node.querySelector('[data-author-id]')?.getAttribute('data-author-id') || '');
+            const avatarSrc = node.querySelector('img.avatar')?.getAttribute('src') || '';
+            const avatarMatch = avatarSrc.match(/\/avatars\/(\d+)\//);
+            const authorId = String(node.getAttribute('data-author-id') || node.querySelector('[data-author-id]')?.getAttribute('data-author-id') || avatarMatch?.[1] || '');
+            if (authorId && excludedStatusAuthorIds.has(authorId)) continue;
             let status=null;
             if(/\b(?:STOPPED|STOPED|STOP)\b/i.test(content)) status='stopped';
             else if(/\b(?:PAUSED|PAUSE)\b/i.test(content)) status='paused';
@@ -1466,6 +1471,8 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         const channelId = String(message.channel_id || message.channelId || event.channel_id || event.channelId || '');
         const messageId = String(message.id || message.message_id || '');
         if (!channelId || !messageId) { globalStatusDiagnostics.ignored++; return false; }
+        const authorId = String(message.author?.id || message.author_id || '');
+        if (authorId && excludedStatusAuthorIds.has(authorId)) { globalStatusDiagnostics.ignored++; return false; }
         const content = String(message.content || '').replace(/\s+/g, ' ').trim();
         const status = getStatusFromContent(content);
         if (!status) { globalStatusDiagnostics.ignored++; return false; }
