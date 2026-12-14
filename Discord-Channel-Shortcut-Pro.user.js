@@ -1316,9 +1316,6 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
             if(!contentNode) continue;
             const content=(contentNode.innerText||contentNode.textContent||'').replace(/\s+/g,' ').trim();
             if(!content) continue;
-            const roleTagged=[...contentNode.querySelectorAll('[class*="roleMention"]')]
-                .some(el=>/@Dispute\s+Team/i.test(el.textContent||''));
-            if(!roleTagged) continue;
             let status=null;
             if(/\b(?:STOPPED|STOPED|STOP)\b/i.test(content)) status='stopped';
             else if(/\b(?:PAUSED|PAUSE)\b/i.test(content)) status='paused';
@@ -1352,12 +1349,12 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
     scanMessageActivity();
     queueClientStatusScan();
 
-    // Global live status monitoring. Subscribe to Discord's Flux dispatcher so
-    // messages can be captured even when their channel is not currently rendered.
+    // Global status monitoring. Capture live messages and messages loaded into channel history.
     let globalStatusMonitorAttached = false;
     let globalStatusDispatcher = null;
-    let globalRoleStore = null;
-    const disputeRoleIdsByGuild = new Map();
+    let globalChannelStore = null;
+    let globalStatusDiagnostics = { liveEvents: 0, historyEvents: 0, parsed: 0, captured: 0, ignored: 0 };
+    let lastStatusDiagnosticLog = 0;
 
     function getDiscordWebpackRequire() {
         try {
@@ -1375,109 +1372,142 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
     function discoverGlobalStatusDependencies() {
         const webpackRequire = getDiscordWebpackRequire();
         if (!webpackRequire?.c) return false;
-        let dispatcher = null;
-        let roleStore = null;
+        const dispatchers = [];
+        let channelStore = null;
         for (const module of Object.values(webpackRequire.c)) {
             const exp = module?.exports;
             if (!exp) continue;
             const candidates = [exp, exp.default];
-            if (typeof exp === 'object') candidates.push(...Object.values(exp));
+            if (typeof exp === 'object' || typeof exp === 'function') {
+                try { candidates.push(...Object.values(exp)); } catch {}
+            }
             for (const candidate of candidates) {
                 if (!candidate || (typeof candidate !== 'object' && typeof candidate !== 'function')) continue;
-                if (!dispatcher && typeof candidate.subscribe === 'function' &&
-                    typeof candidate.unsubscribe === 'function' && typeof candidate.dispatch === 'function') {
-                    dispatcher = candidate;
+                if (typeof candidate.subscribe === 'function' &&
+                    typeof candidate.unsubscribe === 'function' &&
+                    typeof candidate.dispatch === 'function') {
+                    const score = (candidate._subscriptions && typeof candidate._subscriptions === 'object' ? 4 : 0) +
+                        (candidate._actionHandlers ? 2 : 0) +
+                        (candidate.waitFor ? 1 : 0);
+                    dispatchers.push({ candidate, score });
                 }
-                if (!roleStore && typeof candidate.getRoles === 'function') roleStore = candidate;
-                if (dispatcher && roleStore) break;
+                if (!channelStore && typeof candidate.getChannel === 'function') channelStore = candidate;
             }
-            if (dispatcher && roleStore) break;
         }
-        globalStatusDispatcher = dispatcher;
-        globalRoleStore = roleStore;
-        return !!(dispatcher && roleStore);
+        dispatchers.sort((a,b) => b.score - a.score);
+        globalStatusDispatcher = dispatchers[0]?.candidate || null;
+        globalChannelStore = channelStore;
+        return !!globalStatusDispatcher;
     }
 
-    function getDisputeTeamRoleIds(guildId) {
-        const guildKey = String(guildId || '');
-        if (!guildKey || !globalRoleStore) return [];
-        if (disputeRoleIdsByGuild.has(guildKey)) return disputeRoleIdsByGuild.get(guildKey);
-        let roles = null;
-        try { roles = globalRoleStore.getRoles(guildKey); } catch (error) {
-            console.warn('[super_discord] could not read guild roles:', error);
-        }
-        const values = roles instanceof Map ? [...roles.values()] :
-            Array.isArray(roles) ? roles : Object.values(roles || {});
-        const ids = values.filter(role =>
-            String(role?.name || '').trim().toLowerCase() === 'dispute team'
-        ).map(role => String(role.id || role.roleId || '')).filter(Boolean);
-        disputeRoleIdsByGuild.set(guildKey, ids);
-        return ids;
+    function resolveStatusGuildId(message, event) {
+        const direct = message?.guild_id || message?.guildId || event?.guild_id || event?.guildId;
+        if (direct) return String(direct);
+        try {
+            const channelId = String(message?.channel_id || message?.channelId || event?.channelId || event?.channel_id || '');
+            const channel = globalChannelStore?.getChannel?.(channelId);
+            return String(channel?.guild_id || channel?.guildId || '');
+        } catch { return ''; }
     }
 
-    function captureGlobalStatusMessage(payload) {
-        const message = payload?.message || payload?.data?.message || payload;
-        const guildId = String(message?.guild_id || payload?.guild_id || '');
-        const channelId = String(message?.channel_id || payload?.channel_id || '');
-        const messageId = String(message?.id || '');
-        if (!guildId || !channelId || !messageId) return;
+    function getStatusFromContent(value) {
+        const content = String(value || '').replace(/\s+/g, ' ').trim();
+        if (!content) return null;
+        if (/\b(?:STOPPED|STOPED|STOP)\b/i.test(content)) return 'stopped';
+        if (/\b(?:PAUSED|PAUSE)\b/i.test(content)) return 'paused';
+        if (/\b(?:CONTINUED|CONTINUE)\b/i.test(content)) return 'continued';
+        return null;
+    }
 
-        const mentionedRoleIds = Array.isArray(message.mention_roles)
-            ? message.mention_roles.map(String) : [];
-        if (!mentionedRoleIds.length) return;
-        const targetRoleIds = getDisputeTeamRoleIds(guildId);
-        if (!targetRoleIds.length || !mentionedRoleIds.some(id => targetRoleIds.includes(id))) return;
-
+    function captureStatusMessage(rawMessage, event = {}, source = 'live') {
+        const message = rawMessage?.message || rawMessage?.data?.message || rawMessage?.data || rawMessage;
+        if (!message || typeof message !== 'object') { globalStatusDiagnostics.ignored++; return false; }
+        const channelId = String(message.channel_id || message.channelId || event.channel_id || event.channelId || '');
+        const messageId = String(message.id || message.message_id || '');
+        if (!channelId || !messageId) { globalStatusDiagnostics.ignored++; return false; }
         const content = String(message.content || '').replace(/\s+/g, ' ').trim();
-        if (!content) return;
-        let status = null;
-        if (/\b(?:STOPPED|STOPED|STOP)\b/i.test(content)) status = 'stopped';
-        else if (/\b(?:PAUSED|PAUSE)\b/i.test(content)) status = 'paused';
-        else if (/\b(?:CONTINUED|CONTINUE)\b/i.test(content)) status = 'continued';
-        if (!status) return;
+        const status = getStatusFromContent(content);
+        if (!status) { globalStatusDiagnostics.ignored++; return false; }
+        const guildId = resolveStatusGuildId({...message, channel_id:channelId}, event);
+        if (!guildId) { globalStatusDiagnostics.ignored++; return false; }
 
+        globalStatusDiagnostics.parsed++;
         const key = guildId + ':' + channelId + ':' + messageId;
-        const author = message.author?.global_name || message.author?.username || 'Unknown sender';
-        const parsedTime = Date.parse(message.timestamp || '');
+        const author = message.author?.global_name || message.author?.globalName ||
+            message.author?.username || message.author?.name || 'Unknown sender';
+        const parsedTime = Date.parse(message.timestamp || message.edited_timestamp || '');
         const timestamp = Number.isFinite(parsedTime) ? parsedTime : discordCreatedAt(messageId) || Date.now();
         const route = currentRoute();
         const resolvedChannelName = route?.id === channelId ? channelName() : ('Channel ' + channelId);
         const record = {
             key, guild: guildId, channelId, messageId,
             channelName: resolvedChannelName, author, status, content, timestamp,
-            detectedAt: Date.now()
+            detectedAt: Date.now(), source
         };
-        if (!upsertStatusMessage(record)) return;
+        if (!upsertStatusMessage(record)) return false;
         data.statusUpdates = data.statusUpdates.slice(0, 1000);
         save();
+        globalStatusDiagnostics.captured++;
         if (panel.classList.contains('open') && activeTab === 'status') renderStatus();
+        return true;
+    }
+
+    function captureGlobalStatusMessage(payload) {
+        globalStatusDiagnostics.liveEvents++;
+        const message = payload?.message || payload?.data?.message || payload?.data || payload;
+        captureStatusMessage(message, payload || {}, 'live');
+        logStatusDiagnostics(false);
+    }
+
+    function captureLoadedStatusHistory(payload) {
+        globalStatusDiagnostics.historyEvents++;
+        if (!payload || typeof payload !== 'object') return;
+        const channelId = String(payload.channelId || payload.channel_id || payload.channel?.id || '');
+        const messages = [];
+        for (const candidate of [payload.messages, payload.jump, payload.around, payload.before, payload.after]) {
+            if (Array.isArray(candidate)) messages.push(...candidate);
+            else if (candidate && typeof candidate === 'object') messages.push(...Object.values(candidate));
+        }
+        for (const message of messages) {
+            if (!message || typeof message !== 'object') continue;
+            captureStatusMessage({...message, channel_id:message.channel_id || message.channelId || channelId}, {...payload, channelId}, 'history');
+        }
+        logStatusDiagnostics(false);
+    }
+
+    function logStatusDiagnostics(force = false) {
+        const now = Date.now();
+        if (!force && now - lastStatusDiagnosticLog < 30000) return;
+        lastStatusDiagnosticLog = now;
+        console.info('[super_discord] status monitor diagnostics:', {...globalStatusDiagnostics, listenerAttached:globalStatusMonitorAttached});
     }
 
     function startGlobalStatusMonitor() {
         if (globalStatusMonitorAttached) return true;
         if (!discoverGlobalStatusDependencies()) {
-            console.warn('[super_discord] global status monitor unavailable; DOM monitoring remains active.');
+            console.warn('[super_discord] global status monitor unavailable; DOM/history monitoring remains active.');
             return false;
         }
         try {
             globalStatusDispatcher.subscribe('MESSAGE_CREATE', captureGlobalStatusMessage);
+            globalStatusDispatcher.subscribe('LOAD_MESSAGES_SUCCESS', captureLoadedStatusHistory);
             globalStatusMonitorAttached = true;
-            console.log('[super_discord] global MESSAGE_CREATE status monitoring attached.');
+            console.log('[super_discord] global MESSAGE_CREATE and LOAD_MESSAGES_SUCCESS monitoring attached.');
+            logStatusDiagnostics(true);
             return true;
         } catch (error) {
-            console.warn('[super_discord] could not subscribe to global message events:', error);
+            console.warn('[super_discord] could not subscribe to Discord message events:', error);
             return false;
         }
     }
 
-    // Discord modules can finish initializing just after document-idle.
-    // Retry briefly after the external database has been restored.
+    // Discord may initialize its Flux dispatcher after document-idle.
     databaseReady.then(() => {
         if (startGlobalStatusMonitor()) return;
         let attempts = 0;
         const retry = setInterval(() => {
             attempts++;
-            if (startGlobalStatusMonitor() || attempts >= 20) clearInterval(retry);
+            if (startGlobalStatusMonitor() || attempts >= 30) clearInterval(retry);
         }, 1000);
     }).catch(error => console.warn('[super_discord] database initialization delayed global monitoring:', error));
 
