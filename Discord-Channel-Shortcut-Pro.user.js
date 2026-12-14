@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.24.4
+// @version      1.24.5
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.24.4';
+    const VERSION = '1.24.5';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -505,12 +505,24 @@
     document.addEventListener('keydown', event => {
         if (event.key === 'Escape') closeHeaderMenu();
     });
+    let fixedFontScaleLastRatio = 0;
     function updateFixedFontScale() {
+        // Chromium may report the pre-zoom devicePixelRatio while a userscript
+        // is first injected. Re-read it after layout and keep it synchronized.
         const ratio = Math.max(0.5, Math.min(4, Number(window.devicePixelRatio) || 1));
-        document.documentElement.style.setProperty('--dcsp-zoom-factor', String(ratio));
+        if (Math.abs(ratio - fixedFontScaleLastRatio) > 0.001) {
+            fixedFontScaleLastRatio = ratio;
+            document.documentElement.style.setProperty('--dcsp-zoom-factor', String(ratio));
+            root.style.setProperty('--dcsp-zoom-factor', String(ratio));
+        }
     }
     updateFixedFontScale();
-    window.addEventListener('resize', updateFixedFontScale);
+    requestAnimationFrame(() => requestAnimationFrame(updateFixedFontScale));
+    window.addEventListener('resize', updateFixedFontScale, {passive:true});
+    window.visualViewport?.addEventListener('resize', updateFixedFontScale, {passive:true});
+    // Catch zoom changes that occur during initial page/script startup without
+    // requiring the user to switch to 100% and back.
+    const fixedFontScaleMonitor = window.setInterval(updateFixedFontScale, 300);
     function getDiscordDisplayName() {
         const nameNode = document.querySelector('[class*="nameTag"] [data-text-variant="body-md/medium"]');
         return (nameNode?.textContent || '').trim();
