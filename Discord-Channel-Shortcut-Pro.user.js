@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.25.3
+// @version      1.26.0
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.25.3';
+    const VERSION = '1.26.0';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -1494,6 +1494,56 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         return true;
     }
 
+    // Dispute Team usernames supplied by the user. Match Discord's structured
+    // mention metadata, not message text, to avoid false positives.
+    const disputeTeamUsernames = new Set([
+        'danlandicho','illoisa17_11843','liberthy','thor020132','eva022947',
+        'doreso999','jheamarie','khiel0801_40465','ghen0450'
+    ]);
+    function normalizeDiscordUsername(value) {
+        return String(value || '').trim().replace(/^@+/, '').replace(/[.,!?;:]+$/, '').toLowerCase();
+    }
+    function captureDisputeTeamMention(payload) {
+        const message = unwrapDiscordMessage(payload);
+        if (!message || !Array.isArray(message.mentions) || !message.mentions.length) return false;
+        const matchedMembers = message.mentions.filter(member => {
+            const username = normalizeDiscordUsername(member?.username || member?.user?.username);
+            return username && disputeTeamUsernames.has(username);
+        });
+        if (!matchedMembers.length) return false;
+        const channelId = String(message.channel_id || message.channelId || payload?.channel_id || payload?.channelId || '');
+        const guildId = resolveStatusGuildId({...message, channel_id:channelId}, payload || {});
+        if (!channelId || !guildId) return false;
+        const entries = ['channels','tickety'].flatMap(tab =>
+            data[tab].filter(entry => String(entry.guild) === guildId && String(entry.id) === channelId)
+                .map(entry => ({entry,tab}))
+        );
+        if (!entries.length) return false;
+        const now = Date.now();
+        const messageId = String(message.id || message.message_id || '');
+        const memberNames = [...new Set(matchedMembers.map(member =>
+            normalizeDiscordUsername(member?.username || member?.user?.username)
+        ))];
+        let changed = false;
+        for (const {entry} of entries) {
+            const known = Array.isArray(entry.teamMentionMessageIds) ? entry.teamMentionMessageIds : [];
+            if (messageId && known.includes(messageId)) continue;
+            entry.mentioned = true;
+            entry.unread = true;
+            entry.activity = true;
+            entry.teamMentionDetectedAt = now;
+            entry.teamMentionMembers = memberNames;
+            if (messageId) entry.teamMentionMessageIds = [...known, messageId].slice(-200);
+            changed = true;
+        }
+        if (!changed) return false;
+        save();
+        updateNotificationIndicators();
+        if (panel.classList.contains('open')) renderAll();
+        console.info('[super_discord] Dispute Team mention captured:', {channelId, guildId, members:memberNames});
+        return true;
+    }
+
     function captureGlobalStatusMessage(payload) {
         globalStatusDiagnostics.liveEvents++;
         globalStatusDiagnostics.lastEventAt = Date.now();
@@ -1536,6 +1586,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         }
         try {
             globalStatusDispatcher.subscribe('MESSAGE_CREATE', captureGlobalStatusMessage);
+            globalStatusDispatcher.subscribe('MESSAGE_CREATE', captureDisputeTeamMention);
             globalStatusDispatcher.subscribe('LOAD_MESSAGES_SUCCESS', captureLoadedStatusHistory);
             globalStatusMonitorAttached = true;
             console.log('[super_discord] global MESSAGE_CREATE and LOAD_MESSAGES_SUCCESS listeners registered; event delivery is not confirmed until diagnostics show incoming events.');
