@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.26.5
+// @version      1.26.6
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.26.5';
+    const VERSION = '1.26.6';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -523,9 +523,9 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         Object.assign(modal.style,{width:'min(500px,calc(100vw - 32px))',maxHeight:'min(720px,calc(100vh - 32px))',display:'flex',flexDirection:'column',overflow:'hidden',background:'#20232b',color:'#f2f4fa',border:'1px solid #596171',borderRadius:'12px',padding:'18px',boxShadow:'0 20px 70px rgba(0,0,0,.7)',font:'13px Arial,sans-serif',boxSizing:'border-box'});
         const heading=document.createElement('div');heading.textContent='Client Status Exclusions';Object.assign(heading.style,{fontSize:'17px',fontWeight:'700',marginBottom:'7px'});
         const note=document.createElement('div');note.textContent='Senders listed here are excluded from STOP, PAUSE, and CONTINUE detection. Enter a Discord username or numeric user ID.';Object.assign(note.style,{color:'#b8bfce',lineHeight:'1.5',marginBottom:'14px'});
-        const form=document.createElement('div');Object.assign(form.style,{display:'flex',gap:'8px',marginBottom:'10px',flexShrink:'0'});
+        const form=document.createElement('form');form.noValidate=true;Object.assign(form.style,{display:'flex',gap:'8px',marginBottom:'10px',flexShrink:'0',position:'relative',zIndex:'2',pointerEvents:'auto'});
         const input=document.createElement('input');input.type='text';input.placeholder='@username or Discord user ID';Object.assign(input.style,{minWidth:'0',flex:'1',padding:'11px',borderRadius:'7px',border:'1px solid #626b7c',background:'#151820',color:'#fff',fontSize:'13px',boxSizing:'border-box'});
-        const add=document.createElement('button');add.type='button';add.textContent='Add';Object.assign(add.style,{padding:'0 17px',borderRadius:'7px',border:'1px solid #7184aa',background:'#38517a',color:'#fff',fontWeight:'700',cursor:'pointer'});
+        const add=document.createElement('button');add.type='submit';add.textContent='Add';Object.assign(add.style,{padding:'0 17px',minWidth:'64px',minHeight:'40px',borderRadius:'7px',border:'1px solid #7184aa',background:'#38517a',color:'#fff',fontWeight:'700',cursor:'pointer',pointerEvents:'auto',position:'relative',zIndex:'3'});
         form.append(input,add);
         const feedback=document.createElement('div');Object.assign(feedback.style,{minHeight:'20px',marginBottom:'8px',color:'#78dfa6',fontSize:'12px',fontWeight:'600'});
         const listHeader=document.createElement('div');Object.assign(listHeader.style,{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'9px 10px',background:'#2b303b',border:'1px solid #454c5a',borderRadius:'7px 7px 0 0',fontWeight:'700'});
@@ -580,7 +580,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
             showToast('Added '+savedValue+' to Client Status Exclusions.');
             input.focus();
         }
-        add.addEventListener('click',addEntry);input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();addEntry();}});
+        form.addEventListener('submit',event=>{event.preventDefault();event.stopPropagation();addEntry();});
         const dismiss=()=>overlay.remove();close.addEventListener('click',dismiss);overlay.addEventListener('click',event=>{if(event.target===overlay)dismiss();});
         renderList();input.focus();
     }
