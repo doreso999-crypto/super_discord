@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.8.9';
+    const VERSION = '1.9.0';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -964,18 +964,18 @@
         const messages=document.querySelectorAll('[role="article"][data-list-item-id*="chat-messages-"]');
         for(const node of messages){
             const raw=node.getAttribute('data-list-item-id')||'';
-            const ids=raw.match(/chat-messages-(\\d+)-(\\d+)/);
+            const ids=raw.match(/chat-messages-(\d+)-(\d+)/);
             if(!ids) continue;
             const channelId=ids[1], messageId=ids[2];
-            const roleTagged=[...node.querySelectorAll('[class*="roleMention"]')].some(el=>/@Dispute\\s+Team/i.test(el.textContent||''));
+            const roleTagged=[...node.querySelectorAll('[class*="roleMention"]')].some(el=>/@Dispute\s+Team/i.test(el.textContent||''));
             if(!roleTagged) continue;
             const contentNode=node.querySelector('[id^="message-content-"]')||node.querySelector('[class*="messageContent"]');
-            const content=(contentNode?.innerText||contentNode?.textContent||'').replace(/\\s+/g,' ').trim();
+            const content=(contentNode?.innerText||contentNode?.textContent||'').replace(/\s+/g,' ').trim();
             if(!content) continue;
             let status=null;
-            if(/\\b(?:STOPPED|STOPED|STOP)\\b/i.test(content)) status='stopped';
-            else if(/\\b(?:PAUSED|PAUSE)\\b/i.test(content)) status='paused';
-            else if(/\\b(?:CONTINUED|CONTINUE)\\b/i.test(content)) status='continued';
+            if(/\b(?:STOPPED|STOPED|STOP)\b/i.test(content)) status='stopped';
+            else if(/\b(?:PAUSED|PAUSE)\b/i.test(content)) status='paused';
+            else if(/\b(?:CONTINUED|CONTINUE)\b/i.test(content)) status='continued';
             if(!status) continue;
             const key=String(route.guild)+':'+channelId+':'+messageId;
             const author=(node.querySelector('[id^="message-username-"]')?.textContent||node.querySelector('[class*="username"]')?.textContent||'Unknown sender').trim();
