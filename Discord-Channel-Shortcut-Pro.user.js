@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.27.11
+// @version      1.27.12
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.27.11';
+    const VERSION = '1.27.12';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -1360,7 +1360,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         const messages = document.querySelectorAll('[role="article"][data-list-item-id*="chat-messages-"]');
         for (const node of messages) {
             const raw = node.getAttribute('data-list-item-id') || '';
-            const ids = raw.match(/chat-messages-(\\d+)-(\\d+)/);
+            const ids = raw.match(/chat-messages-(\d+)-(\d+)/);
             if (!ids) continue;
             const channelId = ids[1], messageId = ids[2];
             const contentNode = [...node.querySelectorAll('[id^="message-content-"]')]
@@ -1371,7 +1371,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
             const author = (node.querySelector('[id^="message-username-' + messageId + '"]')?.textContent || 'Unknown sender').trim();
             const avatar = node.querySelector('img[src*="/avatars/"], img[srcset*="/avatars/"], img.avatar');
             const avatarSrc = [avatar?.getAttribute('src'), avatar?.getAttribute('srcset'), avatar?.currentSrc].filter(Boolean).join(' ');
-            const avatarMatch = avatarSrc.match(/\\/avatars\\/(\\d+)\\//);
+            const avatarMatch = avatarSrc.match(/\/avatars\/(\d+)\//);
             const authorId = String(node.getAttribute('data-author-id') || node.querySelector('[data-author-id]')?.getAttribute('data-author-id') || avatarMatch?.[1] || '');
             if (isExcludedStatusAuthor(authorId, author)) continue;
             const status = getStatusFromContent(content);
