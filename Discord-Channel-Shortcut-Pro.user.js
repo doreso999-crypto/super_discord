@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.27.2
+// @version      1.27.3
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.27.2';
+    const VERSION = '1.27.3';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -383,7 +383,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         .dcsp-status-kind.continued{background:rgba(75,139,203,.2);color:#9bcafa}
         .dcsp-status-kind.paused{background:rgba(220,160,55,.2);color:#ffd08a}
         .dcsp-status-kind.stopped{background:rgba(220,85,95,.2);color:#ffabb1}
-        .dcsp-status-message{margin-top:7px;color:#e0e3ea;font-size:calc(14px / var(--dcsp-zoom-factor, 1));line-height:1.6;white-space:normal;overflow-wrap:anywhere}
+        .dcsp-status-message{margin-top:7px;color:#e0e3ea;font-size:calc(14px / var(--dcsp-zoom-factor, 1));line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
         .dcsp-status-meta{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:8px;font-size:calc(11px / var(--dcsp-zoom-factor, 1));line-height:1.5}.dcsp-status-card-date{display:inline-flex;align-items:center;padding:4px 9px;border:1px solid rgba(120,133,245,.55);border-radius:5px;background:rgba(120,133,245,.19);color:#d8dcff;font-size:calc(12px / var(--dcsp-zoom-factor, 1));font-weight:800;letter-spacing:.025em}.dcsp-status-card-details{color:#c0c5d1;font-size:calc(12px / var(--dcsp-zoom-factor, 1))}
         .dcsp-status-toolbar{flex-wrap:wrap;gap:7px}.dcsp-status-toolbar .dcsp-search{flex:1 1 210px}.dcsp-status-toolbar .dcsp-sort{flex:0 1 auto}.dcsp-date-filter{min-width:135px;color-scheme:dark}.dcsp-status-client{font-size:calc(14px / var(--dcsp-zoom-factor, 1));font-weight:700;color:#f0f1f4;overflow-wrap:anywhere}.dcsp-status-sender{margin-top:3px;color:var(--dcsp-muted);font-size:calc(10px / var(--dcsp-zoom-factor, 1))}.dcsp-status-toolbar .dcsp-date-filter{width:145px}
                 @keyframes dcsp-menu-in{from{opacity:0;transform:translateY(4px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
@@ -1024,8 +1024,8 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
             const kind=document.createElement('span');kind.className='dcsp-status-kind '+entry.status;kind.textContent=entry.status==='paused'?'PAUSE':entry.status==='stopped'?'STOP':'CONTINUE';
             const client=document.createElement('span');client.className='dcsp-status-client';appendSearchHighlight(client,entry.author || 'Unknown sender',query);
             heading.append(kind,client);
-            const message=document.createElement('div');message.className='dcsp-status-message';const fullContent=String(entry.content||'').replace(/\\s+/g,' ').trim();
-            appendSearchHighlight(message,fullContent.length>100?fullContent.slice(0,100).trimEnd()+'.....':fullContent,query);
+            const message=document.createElement('div');message.className='dcsp-status-message';const fullContent=String(entry.content||'').trim();
+            appendSearchHighlight(message,fullContent,query);
             message.title=fullContent;
             const meta=document.createElement('div');meta.className='dcsp-status-meta';
             const date=document.createElement('span');date.className='dcsp-status-card-date';date.textContent=dateLabel(timestamp);
@@ -1355,7 +1355,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
             const contentNode=[...node.querySelectorAll('[id^="message-content-"]')]
                 .find(el=>el.id==='message-content-'+messageId && !el.closest('[id^="message-reply-context-"]'));
             if(!contentNode) continue;
-            const content=(contentNode.innerText||contentNode.textContent||'').replace(/\s+/g,' ').trim();
+            const content=(contentNode.innerText||contentNode.textContent||'').trim();
             if(!content) continue;
             const author=(node.querySelector('[id^="message-username-'+messageId+'"]')?.textContent||'Unknown sender').trim();
             const avatar = node.querySelector('img[src*="/avatars/"], img[srcset*="/avatars/"], img.avatar');
@@ -1490,7 +1490,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         const author = message.author?.global_name || message.author?.globalName ||
             message.author?.username || message.author?.name || 'Unknown sender';
         if (isExcludedStatusAuthor(authorId, author)) { globalStatusDiagnostics.ignored++; return false; }
-        const content = String(message.content || '').replace(/\s+/g, ' ').trim();
+        const content = String(message.content || '').trim();
         const status = getStatusFromContent(content);
         if (!status) { globalStatusDiagnostics.ignored++; return false; }
         const guildId = resolveStatusGuildId({...message, channel_id:channelId}, event);
