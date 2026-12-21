@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.27.9
+// @version      1.27.10
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.27.9';
+    const VERSION = '1.27.10';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -637,7 +637,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
     refs.channels.button.addEventListener('click', () => activateTab('channels'));
     refs.tickety.button.addEventListener('click', () => activateTab('tickety'));
     refs.history.button.addEventListener('click', () => activateTab('history'));
-    refs.status.button.addEventListener('click', () => activateTab('status')); refs.activity.button.addEventListener('click',()=>activateTab('activity')); refs.monitor.button.addEventListener('click',()=>activateTab('monitor'));
+    refs.status.button.addEventListener('click', () => activateTab('status')); refs.activity.button.addEventListener('click',()=>activateTab('activity'));
 
     const pageWindow = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
     // Read thread ownership from Discord's own Flux stores; never infer it from message authors.
