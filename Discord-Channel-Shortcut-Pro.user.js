@@ -516,6 +516,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
     const settingsButton = root.querySelector('#dcsp-settings');
     let settingsOverlay = null;
     function openWordSettings() {
+        data.statusKeywords = Array.isArray(data.statusKeywords) ? data.statusKeywords : [];
         if (settingsOverlay) settingsOverlay.remove();
         settingsOverlay = document.createElement('div');
         settingsOverlay.id = 'dcsp-word-settings';
@@ -1517,7 +1518,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         if (/\b(?:STOPPED|STOPED|STOP)\b/i.test(content)) return 'stopped';
         if (/\b(?:PAUSED|PAUSE)\b/i.test(content)) return 'paused';
         if (/\b(?:CONTINUED|CONTINUE)\b/i.test(content)) return 'continued';
-        for (const word of data.statusKeywords) {
+        for (const word of (data.statusKeywords || [])) {
             if (new RegExp('(^|[^a-z0-9])' + escapeStatusKeyword(word) + '([^a-z0-9]|$)', 'i').test(content)) return 'custom';
         }
         return null;
