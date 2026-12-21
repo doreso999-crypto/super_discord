@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.27.8
+// @version      1.27.9
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.27.8';
+    const VERSION = '1.27.9';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -30,10 +30,6 @@
     data.tickety = Array.isArray(data.tickety) ? data.tickety : [];
     data.history = Array.isArray(data.history) ? data.history : [];
     data.statusUpdates = Array.isArray(data.statusUpdates) ? data.statusUpdates : [];
-    data.statusKeywords = Array.isArray(data.statusKeywords) ? [...new Set(data.statusKeywords.map(word => String(word || '').trim()).filter(Boolean))] : [];
-    data.keywordChannels = Array.isArray(data.keywordChannels) ? data.keywordChannels : [];
-    data.keywordMonitorWords = Array.isArray(data.keywordMonitorWords) ? data.keywordMonitorWords : [];
-    data.keywordMatches = Array.isArray(data.keywordMatches) ? data.keywordMatches : [];
     // Existing saved status entries predate read tracking; treat them as already read.
     for (const entry of data.statusUpdates) if (typeof entry.read !== 'boolean') entry.read = true;
     data.position = data.position || { left: window.innerWidth - 74, top: window.innerHeight - 74 };
@@ -460,13 +456,13 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
     root.id = 'dcsp-root';
     root.innerHTML = `
       <div id="dcsp-panel">
-        <div class="dcsp-header"><span>SUPER DISCORD SHORTCUTS · v${VERSION}</span><div class="dcsp-header-actions"><span class="dcsp-user-name" id="dcsp-user-name" title="Discord account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"/></svg><span id="dcsp-user-name-text">Discord User</span></span><div class="dcsp-menu-wrap"><button type="button" class="dcsp-menu-toggle" id="dcsp-menu-toggle" aria-label="Open database menu" aria-expanded="false" title="Database options"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div class="dcsp-header-actions-menu" id="dcsp-header-actions-menu"><button type="button" class="dcsp-action" id="dcsp-settings">Settings · Word Adder</button><button type="button" class="dcsp-action" id="dcsp-load-db">Load Database</button><button type="button" class="dcsp-action" id="dcsp-db-reconnect" title="Reconnect the saved database file">Reconnect</button><button type="button" class="dcsp-action" id="dcsp-set-location" title="Choose a JSON file or a folder for automatic database saving">Set Save Location</button><button type="button" class="dcsp-action" id="dcsp-export">Export DB</button><button type="button" class="dcsp-action" id="dcsp-import">Import DB</button><button type="button" class="dcsp-action" id="dcsp-restore-backup">Restore Safety Backup</button><button type="button" class="dcsp-action" id="dcsp-db-health">Database Health</button><input id="dcsp-import-file" type="file" accept="application/json,.json" hidden></div></div></div></div>
+        <div class="dcsp-header"><span>SUPER DISCORD SHORTCUTS · v${VERSION}</span><div class="dcsp-header-actions"><span class="dcsp-user-name" id="dcsp-user-name" title="Discord account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"/></svg><span id="dcsp-user-name-text">Discord User</span></span><div class="dcsp-menu-wrap"><button type="button" class="dcsp-menu-toggle" id="dcsp-menu-toggle" aria-label="Open database menu" aria-expanded="false" title="Database options"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div class="dcsp-header-actions-menu" id="dcsp-header-actions-menu"><button type="button" class="dcsp-action" id="dcsp-load-db">Load Database</button><button type="button" class="dcsp-action" id="dcsp-db-reconnect" title="Reconnect the saved database file">Reconnect</button><button type="button" class="dcsp-action" id="dcsp-set-location" title="Choose a JSON file or a folder for automatic database saving">Set Save Location</button><button type="button" class="dcsp-action" id="dcsp-export">Export DB</button><button type="button" class="dcsp-action" id="dcsp-import">Import DB</button><button type="button" class="dcsp-action" id="dcsp-restore-backup">Restore Safety Backup</button><button type="button" class="dcsp-action" id="dcsp-db-health">Database Health</button><input id="dcsp-import-file" type="file" accept="application/json,.json" hidden></div></div></div></div>
         <div class="dcsp-db-inline-wrap"><span id="dcsp-db-inline" data-state="checking">CHECKING…</span></div>
         <div class="dcsp-tabs" role="tablist">
           <button class="dcsp-tab active" id="dcsp-tab-channels" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg><span>Channels</span></button>
           <button class="dcsp-tab" id="dcsp-tab-tickety" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg><span>Tickety</span><span class="dcsp-notification-dot" id="dcsp-tickety-notification" aria-label="Unread activity or mention"></span></button>
           <button class="dcsp-tab" id="dcsp-tab-history" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span>History</span></button>
-          <button class="dcsp-tab" id="dcsp-tab-status" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2.5-7 4.5 14 2.5-7H21"/></svg><span>Client Status</span></button><button class="dcsp-tab" id="dcsp-tab-activity" role="tab" aria-selected="false"><span>Activity</span><span class="dcsp-notification-dot" id="dcsp-activity-notification"></span></button><button class="dcsp-tab" id="dcsp-tab-monitor" role="tab" aria-selected="false"><span>Keyword Monitor</span></button>
+          <button class="dcsp-tab" id="dcsp-tab-status" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2.5-7 4.5 14 2.5-7H21"/></svg><span>Client Status</span></button><button class="dcsp-tab" id="dcsp-tab-activity" role="tab" aria-selected="false"><span>Activity</span><span class="dcsp-notification-dot" id="dcsp-activity-notification"></span></button>
         </div>
         <section class="dcsp-tab-panel active" id="dcsp-channels-panel" role="tabpanel">
           <div class="dcsp-toolbar"><div class="dcsp-search-wrap"><svg class="dcsp-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input class="dcsp-search" id="dcsp-search-channels" placeholder="Search" autocomplete="off"></div><select class="dcsp-sort" id="dcsp-sort-channels"><option value="manual">Manual order</option><option value="newest">Newest created</option><option value="oldest">Oldest created</option><option value="az">Alphabetical A–Z</option><option value="za">Alphabetical Z–A</option></select></div>
@@ -483,11 +479,11 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
           <div class="dcsp-list" id="dcsp-list-history"></div>
         </section>
         <section class="dcsp-tab-panel" id="dcsp-status-panel" role="tabpanel">
-          <div class="dcsp-toolbar dcsp-status-toolbar"><div class="dcsp-search-wrap"><svg class="dcsp-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input class="dcsp-search" id="dcsp-search-status" placeholder="Search" autocomplete="off"></div><select class="dcsp-sort" id="dcsp-status-order" aria-label="Sort"><option value="newest">Sort</option><option value="oldest">Oldest first</option><option value="relevant">Most relevant</option></select><select class="dcsp-sort" id="dcsp-sort-status" aria-label="Filter"><option value="all">Filter</option><option value="paused">Pause</option><option value="stopped">Stop</option><option value="continued">Continue</option></select><input class="dcsp-sort dcsp-date-filter" id="dcsp-status-date" type="date" aria-label="Date" title="Date"><button type="button" class="dcsp-status-mark-read" id="dcsp-status-mark-read">Mark all as read</button></div>
+          <div class="dcsp-toolbar dcsp-status-toolbar"><div class="dcsp-search-wrap"><svg class="dcsp-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input class="dcsp-search" id="dcsp-search-status" placeholder="Search" autocomplete="off"></div><select class="dcsp-sort" id="dcsp-status-order" aria-label="Sort"><option value="newest">Sort</option><option value="oldest">Oldest first</option><option value="relevant">Most relevant</option></select><select class="dcsp-sort" id="dcsp-sort-status" aria-label="Filter"><option value="all">Filter</option><option value="paused">Pause</option><option value="stopped">Stop</option><option value="continued">Continue</option></select><input class="dcsp-sort dcsp-date-filter" id="dcsp-status-date" type="date" aria-label="Date" title="Date"><button type="button" class="dcsp-status-mark-read" id="dcsp-status-mark-read">Mark all as read</button><button type="button" class="dcsp-action" id="dcsp-status-delete-all">Delete all messages</button></div>
           <div class="dcsp-list" id="dcsp-list-status"></div>
         </section>
         <section class="dcsp-tab-panel" id="dcsp-activity-panel" role="tabpanel"><div class="dcsp-toolbar"><select class="dcsp-sort" id="dcsp-activity-filter"><option value="all">All activity</option><option value="unread">Unread</option><option value="mentions">Mentions</option><option value="files">New files</option></select><button type="button" class="dcsp-action" id="dcsp-activity-mark-all">Mark all handled</button></div><div class="dcsp-list" id="dcsp-list-activity"></div></section>
-         <section class="dcsp-tab-panel" id="dcsp-monitor-panel" role="tabpanel"><div class="dcsp-toolbar"><input class="dcsp-search" id="dcsp-monitor-channel-name" readonly placeholder="Open a channel to add it"><button class="dcsp-action" id="dcsp-monitor-add-channel">+ Add current channel</button></div><div class="dcsp-list" id="dcsp-monitor-channels"></div><div class="dcsp-toolbar"><input class="dcsp-search" id="dcsp-monitor-word" placeholder="Word or phrase"><button class="dcsp-action" id="dcsp-monitor-add-word">Add word</button><button class="dcsp-action" id="dcsp-monitor-clear">Clear matches</button></div><div class="dcsp-toolbar" id="dcsp-monitor-count"></div><div class="dcsp-list" id="dcsp-list-monitor"></div></section>
+
       </div>
       <button id="dcsp-toggle" title="Channel Shortcuts"><span id="dcsp-toggle-label">#</span><span class="dcsp-notification-dot" id="dcsp-floating-notification" aria-label="Unread activity or mention"></span></button>`;
     const backdrop = document.createElement('div');
@@ -517,57 +513,6 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
     const toggle = root.querySelector('#dcsp-toggle');
     const menuToggle = root.querySelector('#dcsp-menu-toggle');
     const headerMenu = root.querySelector('#dcsp-header-actions-menu');
-    const settingsButton = root.querySelector('#dcsp-settings');
-    let settingsOverlay = null;
-    function openWordSettings() {
-        data.statusKeywords = Array.isArray(data.statusKeywords) ? data.statusKeywords : [];
-        if (settingsOverlay) settingsOverlay.remove();
-        settingsOverlay = document.createElement('div');
-        settingsOverlay.id = 'dcsp-word-settings';
-        settingsOverlay.style.cssText = 'position:absolute;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(0,0,0,.72);';
-        const card = document.createElement('div');
-        card.style.cssText = 'width:min(480px,100%);max-height:85%;overflow:auto;padding:22px;border:1px solid #454b59;border-radius:12px;background:#252831;color:#e7e9ef;box-sizing:border-box;';
-        const title = document.createElement('div'); title.textContent = 'Status Word Adder';
-        title.style.cssText = 'font-size:19px;font-weight:700;margin-bottom:8px;';
-        const help = document.createElement('p');
-        help.textContent = 'Add words or phrases that should trigger a Client Status capture. Matching ignores capitalization and checks whole words or phrases. STOP, PAUSE, and CONTINUE remain built in.';
-        help.style.cssText = 'color:#aeb4c2;font-size:13px;line-height:1.55;margin:0 0 16px;';
-        const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;margin-bottom:16px;';
-        const input = document.createElement('input'); input.type='text'; input.placeholder='Enter a word or phrase'; input.maxLength=80;
-        input.style.cssText = 'flex:1;min-width:0;padding:12px;border:1px solid #454b59;border-radius:7px;background:#1b1e25;color:#fff;font-size:14px;';
-        const add = document.createElement('button'); add.type='button'; add.textContent='Add';
-        add.style.cssText = 'padding:0 17px;border:1px solid #6876df;border-radius:7px;background:#5868d8;color:#fff;font-weight:650;cursor:pointer;';
-        row.append(input,add);
-        const list = document.createElement('div'); list.style.cssText='display:flex;flex-direction:column;gap:8px;';
-        const footer = document.createElement('div'); footer.style.cssText='display:flex;justify-content:flex-end;margin-top:20px;';
-        const close = document.createElement('button'); close.type='button'; close.textContent='Done';
-        close.style.cssText='padding:10px 18px;border:1px solid #454b59;border-radius:7px;background:#30343e;color:#e7e9ef;cursor:pointer;';
-        footer.appendChild(close);
-        const renderWords = () => {
-            list.replaceChildren();
-            if (!data.statusKeywords.length) { const empty=document.createElement('div'); empty.textContent='No custom words added yet.'; empty.style.cssText='padding:12px;color:#969cab;font-size:13px;'; list.appendChild(empty); return; }
-            data.statusKeywords.forEach(word => {
-                const item=document.createElement('div'); item.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid #393e49;border-radius:7px;background:#2b2f39;';
-                const label=document.createElement('span'); label.textContent=word; label.style.cssText='overflow-wrap:anywhere;font-size:14px;';
-                const remove=document.createElement('button'); remove.type='button'; remove.textContent='Remove'; remove.style.cssText='flex-shrink:0;border:1px solid #6b4148;border-radius:6px;background:transparent;color:#f09aa2;padding:6px 9px;cursor:pointer;';
-                remove.addEventListener('click',()=>{data.statusKeywords=data.statusKeywords.filter(value=>value!==word);save();renderWords();});
-                item.append(label,remove); list.appendChild(item);
-            });
-        };
-        const addWord=()=>{
-            const word=input.value.trim(); if(!word)return;
-            if(data.statusKeywords.some(value=>value.toLowerCase()===word.toLowerCase())){showToast('That word or phrase is already in the list.','error');return;}
-            data.statusKeywords.push(word); data.statusKeywords.sort((a,b)=>a.localeCompare(b)); input.value=''; save(); renderWords();
-        };
-        add.addEventListener('click',addWord);
-        input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();addWord();}});
-        const closeSettings=()=>{settingsOverlay?.remove();settingsOverlay=null;};
-        close.addEventListener('click',closeSettings);
-        settingsOverlay.addEventListener('click',event=>{if(event.target===settingsOverlay)closeSettings();});
-        card.append(title,help,row,list,footer); settingsOverlay.appendChild(card); panel.appendChild(settingsOverlay);
-        renderWords(); input.focus();
-    }
-    settingsButton.addEventListener('click',openWordSettings);
     const closeHeaderMenu = () => {
         headerMenu.classList.remove('open');
         menuToggle.setAttribute('aria-expanded','false');
@@ -625,7 +570,6 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
     let activeTab = 'channels';
     const refs = {};
     refs.activity={button:root.querySelector('#dcsp-tab-activity'),section:root.querySelector('#dcsp-activity-panel')};
-    refs.monitor={button:root.querySelector('#dcsp-tab-monitor'),section:root.querySelector('#dcsp-monitor-panel')};
     function updateNotificationIndicators() {
         const hasNotifications = ['channels','tickety'].some(tab =>
             data[tab].some(entry => !!(entry.mentioned || entry.unread || entry.activity))
@@ -648,13 +592,21 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         };
     }
     refs.activity.filter=root.querySelector('#dcsp-activity-filter'); refs.activity.list=root.querySelector('#dcsp-list-activity'); refs.activity.filter.addEventListener('change',renderActivity);
-    refs.monitor.channels=root.querySelector('#dcsp-monitor-channels');refs.monitor.list=root.querySelector('#dcsp-list-monitor');refs.monitor.channelName=root.querySelector('#dcsp-monitor-channel-name');refs.monitor.word=root.querySelector('#dcsp-monitor-word');refs.monitor.count=root.querySelector('#dcsp-monitor-count');refs.monitor.addChannel=root.querySelector('#dcsp-monitor-add-channel');refs.monitor.addWord=root.querySelector('#dcsp-monitor-add-word');refs.monitor.clear=root.querySelector('#dcsp-monitor-clear');
-    refs.monitor.addChannel.addEventListener('click',addKeywordMonitorChannel);refs.monitor.addWord.addEventListener('click',addKeywordMonitorWord);refs.monitor.word.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addKeywordMonitorWord();}});refs.monitor.clear.addEventListener('click',()=>{if(confirm('Clear all keyword matches?')){data.keywordMatches=[];save();renderKeywordMonitor();}});
     refs.status.order = root.querySelector('#dcsp-status-order');
     refs.status.date = root.querySelector('#dcsp-status-date');
     refs.status.markRead = root.querySelector('#dcsp-status-mark-read');
+    refs.status.deleteAll = root.querySelector('#dcsp-status-delete-all');
     refs.status.order.addEventListener('change', () => { statusVisibleLimit=20; renderStatus(); });
     refs.status.date.addEventListener('change', () => { statusVisibleLimit=20; renderStatus(); });
+    refs.status.deleteAll.addEventListener('click', () => {
+        if (!data.statusUpdates.length) { showToast('There are no Client Status messages to delete.'); return; }
+        if (!confirm('Delete all Client Status messages? This cannot be undone.')) return;
+        data.statusUpdates = [];
+        statusVisibleLimit = 20;
+        save();
+        renderStatus();
+        showToast('All Client Status messages deleted.');
+    });
     refs.status.markRead.addEventListener('click', () => {
         let changed = false;
         for (const entry of data.statusUpdates) {
@@ -675,7 +627,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
     });
     function activateTab(tab) {
         activeTab = tab;
-        for (const name of ['channels','tickety','history','status','activity','monitor']) {
+        for (const name of ['channels','tickety','history','status','activity']) {
             refs[name].button.classList.toggle('active', name === tab);
             refs[name].button.setAttribute('aria-selected', String(name === tab));
             refs[name].section.classList.toggle('active', name === tab);
@@ -1080,7 +1032,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
             const item=document.createElement('div');item.className='dcsp-item dcsp-status-card'+(entry.read===true?'':' dcsp-status-unread');item.title='Click to open the original Discord message';
             const wrap=document.createElement('div');wrap.className='dcsp-name-wrap';
             const heading=document.createElement('div');heading.className='dcsp-status-heading';
-            const kind=document.createElement('span');kind.className='dcsp-status-kind '+entry.status;kind.textContent=entry.status==='paused'?'PAUSE':entry.status==='stopped'?'STOP':entry.status==='continued'?'CONTINUE':String(entry.statusKeyword||'CUSTOM').toUpperCase();
+            const kind=document.createElement('span');kind.className='dcsp-status-kind '+entry.status;kind.textContent=entry.status==='paused'?'PAUSE':entry.status==='stopped'?'STOP':entry.status==='continued'?'CONTINUE':String(entry.status||'STATUS').toUpperCase();
             const client=document.createElement('span');client.className='dcsp-status-client';appendSearchHighlight(client,entry.author || 'Unknown sender',query);
             heading.append(kind,client);
             const message=document.createElement('div');message.className='dcsp-status-message';const fullContent=String(entry.content||'').trim();
@@ -1202,7 +1154,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         });
     }
     function renderActivity(){const list=refs.activity.list,f=refs.activity.filter.value;const entries=['channels','tickety'].flatMap(t=>data[t].filter(e=>e.mentioned||e.unread||e.activity||e.uploadActivity).map(e=>({...e,_tab:t}))).filter(e=>f==='all'||(f==='mentions'&&e.mentioned)||(f==='files'&&e.uploadActivity)||(f==='unread'&&(e.unread||e.activity)));list.replaceChildren();if(!entries.length){const n=document.createElement('div');n.className='dcsp-empty';n.textContent='No unhandled activity.';list.appendChild(n);return;}for(const e of entries){const c=document.createElement('div');c.className='dcsp-item';const w=document.createElement('div');w.className='dcsp-name-wrap';const n=document.createElement('div');n.className='dcsp-name';n.textContent=e.name;const m=document.createElement('div');m.className='dcsp-meta';m.textContent=[e._tab==='tickety'?'Tickety':'Channel',e.mentioned?'Mention':null,e.uploadActivity?'New file':null,e.unread||e.activity?'Unread activity':null].filter(Boolean).join(' · ');w.append(n,m);const a=document.createElement('div');a.className='dcsp-actions';const o=document.createElement('button');o.className='dcsp-action';o.textContent='Open';o.addEventListener('click',()=>navigate(e,e._tab));const h=document.createElement('button');h.className='dcsp-action';h.textContent='Mark handled';h.addEventListener('click',()=>{const x=data[e._tab].find(v=>v.guild===e.guild&&v.id===e.id);if(x){x.mentioned=x.unread=x.activity=x.uploadActivity=false;save();renderActivity();render(e._tab);}});a.append(o,h);c.append(w,a);list.appendChild(c);}}
-    function renderAll(){render('channels');render('tickety');renderHistory();renderStatus();renderActivity();renderKeywordMonitor();updateNotificationIndicators();lastPanelRouteKey = routeKeyNow();}
+    function renderAll(){render('channels');render('tickety');renderHistory();renderStatus();renderActivity();updateNotificationIndicators();lastPanelRouteKey = routeKeyNow();}
     const routeKeyNow = () => { const route=currentRoute(); return route ? route.guild+':'+route.id : ''; };
     let lastPanelRouteKey = routeKeyNow();
     // Discord navigation can change routes without a page reload or popstate event.
@@ -1481,9 +1433,6 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         if (/\b(?:STOPPED|STOPED|STOP)\b/i.test(content)) return 'stopped';
         if (/\b(?:PAUSED|PAUSE)\b/i.test(content)) return 'paused';
         if (/\b(?:CONTINUED|CONTINUE)\b/i.test(content)) return 'continued';
-        for (const word of (data.statusKeywords || [])) {
-            if (new RegExp('(^|[^a-z0-9])' + escapeStatusKeyword(word) + '([^a-z0-9]|$)', 'i').test(content)) return 'custom';
-        }
         return null;
     }
 
@@ -1528,10 +1477,9 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
             } catch {}
         }
         if (!resolvedChannelName) resolvedChannelName = 'Channel ' + channelId;
-        const matchedCustomWord = status === 'custom' ? data.statusKeywords.find(word => new RegExp('(^|[^a-z0-9])' + escapeStatusKeyword(word) + '([^a-z0-9]|$)', 'i').test(content)) : '';
         const record = {
             key, guild: guildId, channelId, messageId,
-            channelName: resolvedChannelName, author, authorId, status, statusKeyword:matchedCustomWord || '', content, timestamp,
+            channelName: resolvedChannelName, author, authorId, status, content, timestamp,
             detectedAt: Date.now(), source
         };
         if (!upsertStatusMessage(record)) return false;
@@ -1585,7 +1533,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
     }
 
     function captureGlobalStatusMessage(payload) {
-        monitorMessage(payload,'live');
+        
         globalStatusDiagnostics.liveEvents++;
         globalStatusDiagnostics.lastEventAt = Date.now();
         const message = unwrapDiscordMessage(payload);
@@ -1595,7 +1543,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
     }
 
     function captureLoadedStatusHistory(payload) {
-        monitorHistory(payload,'history');
+        
         globalStatusDiagnostics.historyEvents++;
         globalStatusDiagnostics.lastEventAt = Date.now();
         if (!payload || typeof payload !== 'object') return;
@@ -1621,12 +1569,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
     }
 
 
-    function addKeywordMonitorChannel(){const r=currentRoute();if(!r){showToast('Open a channel or thread first.','error');return;}data.keywordChannels=Array.isArray(data.keywordChannels)?data.keywordChannels:[];if(data.keywordChannels.some(x=>String(x.id)===r.id&&String(x.guild)===r.guild)){showToast('Already monitored.','error');return;}data.keywordChannels.push({id:r.id,guild:r.guild,name:channelName(),addedAt:Date.now()});save();renderKeywordMonitor();showToast('Added to Keyword Monitor.');}
-    function addKeywordMonitorWord(){data.keywordMonitorWords=Array.isArray(data.keywordMonitorWords)?data.keywordMonitorWords:[];const w=refs.monitor.word.value.trim();if(!w)return;if(data.keywordMonitorWords.some(x=>x.toLowerCase()===w.toLowerCase())){showToast('Word already exists.','error');return;}data.keywordMonitorWords.push(w);refs.monitor.word.value='';save();renderKeywordMonitor();}
-    function renderKeywordMonitor(){if(!refs.monitor?.channels)return;data.keywordChannels=Array.isArray(data.keywordChannels)?data.keywordChannels:[];data.keywordMonitorWords=Array.isArray(data.keywordMonitorWords)?data.keywordMonitorWords:[];data.keywordMatches=Array.isArray(data.keywordMatches)?data.keywordMatches:[];const r=currentRoute();refs.monitor.channelName.value=r?channelName()+' · '+r.id:'Open a channel first';refs.monitor.channels.replaceChildren();for(const ch of data.keywordChannels){const row=document.createElement('div');row.className='dcsp-item';const label=document.createElement('span');label.className='dcsp-name';label.textContent=ch.name+' · '+ch.id;const del=document.createElement('button');del.className='dcsp-action';del.textContent='Remove';del.onclick=()=>{data.keywordChannels=data.keywordChannels.filter(x=>x.id!==ch.id||x.guild!==ch.guild);save();renderKeywordMonitor();};row.append(label,del);refs.monitor.channels.append(row);}const words=document.createElement('div');words.className='dcsp-item';words.style.flexWrap='wrap';words.textContent='Keywords: ';for(const word of data.keywordMonitorWords){const chip=document.createElement('span');chip.textContent=word;chip.style.cssText='margin:3px 6px;padding:4px 7px;border:1px solid #4b5261;border-radius:5px;background:#20242c';const remove=document.createElement('button');remove.className='dcsp-action';remove.textContent='×';remove.title='Remove '+word;remove.onclick=()=>{data.keywordMonitorWords=data.keywordMonitorWords.filter(x=>x!==word);save();renderKeywordMonitor();};chip.append(remove);words.append(chip);}refs.monitor.channels.append(words);refs.monitor.list.replaceChildren();const matches=data.keywordMatches.slice().sort((a,b)=>b.timestamp-a.timestamp);refs.monitor.count.textContent=matches.length+' matches';if(!matches.length){const e=document.createElement('div');e.className='dcsp-empty';e.textContent='No keyword matches captured yet.';refs.monitor.list.append(e);return;}for(const m of matches.slice(0,300)){const card=document.createElement('div');card.className='dcsp-item';const info=document.createElement('div');info.className='dcsp-name-wrap';const title=document.createElement('div');title.className='dcsp-name';title.textContent=m.channelName;const content=document.createElement('div');content.className='dcsp-meta';content.textContent=m.content;const meta=document.createElement('div');meta.className='dcsp-meta';meta.textContent=m.author+' · '+m.matchedWords.join(', ')+' · '+new Date(m.timestamp).toLocaleString();info.append(title,content,meta);const open=document.createElement('button');open.className='dcsp-action';open.textContent='Open';open.onclick=()=>{history.pushState(history.state,'','/channels/'+m.guild+'/'+m.channelId);window.dispatchEvent(new PopStateEvent('popstate',{state:history.state}));};card.append(info,open);refs.monitor.list.append(card);}}
-    function monitorMessage(raw,source='live',fallback=''){const m=unwrapDiscordMessage(raw);if(!m)return false;const channelId=String(m.channel_id||m.channelId||fallback||''),messageId=String(m.id||m.message_id||'');if(!channelId||!messageId)return false;data.keywordChannels=Array.isArray(data.keywordChannels)?data.keywordChannels:[];const selected=data.keywordChannels.find(x=>String(x.id)===channelId);const guild=resolveStatusGuildId({...m,channel_id:channelId},{})||String(selected?.guild||'');if(!guild)return false;const ch=data.keywordChannels.find(x=>String(x.id)===channelId&&String(x.guild)===guild);if(!ch)return false;const content=String(m.content||'').trim();if(!content)return false;data.keywordMonitorWords=Array.isArray(data.keywordMonitorWords)?data.keywordMonitorWords:[];const matchedWords=data.keywordMonitorWords.filter(w=>new RegExp('(^|[^a-z0-9])'+escapeStatusKeyword(w).replace(/\s+/g,'\\s+')+'([^a-z0-9]|$)','i').test(content));if(!matchedWords.length)return false;const key=guild+':'+channelId+':'+messageId;data.keywordMatches=Array.isArray(data.keywordMatches)?data.keywordMatches:[];if(data.keywordMatches.some(x=>x.key===key))return false;const parsed=Date.parse(m.timestamp||'');const author=m.author?.global_name||m.author?.username||m.author?.name||'Unknown sender';data.keywordMatches.unshift({key,guild,channelId,messageId,channelName:ch.name||('Channel '+channelId),author,content,matchedWords,timestamp:Number.isFinite(parsed)?parsed:(discordCreatedAt(messageId)||Date.now()),source});if(data.keywordMatches.length>1000)data.keywordMatches.length=1000;save();if(panel.classList.contains('open')&&activeTab==='monitor')renderKeywordMonitor();return true;}
-    function monitorHistory(payload,source='history'){if(!payload||typeof payload!=='object')return;const fallback=String(payload.channelId||payload.channel_id||payload.channel?.id||'');const walk=(v,d=0)=>{if(!v||d>5)return;if(Array.isArray(v)){v.forEach(x=>walk(x,d+1));return;}if(typeof v!=='object')return;if(v.id&&(v.channel_id||v.channelId||v.content!==undefined)){monitorMessage({...v,channel_id:v.channel_id||v.channelId||fallback},source,fallback);return;}for(const k of ['messages','message','data','payload','jump','around','before','after'])if(v[k]&&typeof v[k]==='object')walk(v[k],d+1);};walk(payload);}
-    function installMessageApiObserver(){try{const target=pageWindow;if(!target?.fetch||target.fetch.__dcspMonitor)return;const original=target.fetch;const wrapped=function(...args){const req=args[0],url=String(typeof req==='string'?req:(req?.url||''));const match=url.match(new RegExp('^(?:https?://discord\\.com)?/api/v[0-9]+/channels/([0-9]+)/messages(?:\\?|$)','i'));const result=original.apply(this,args);if(!match)return result;return result.then(response=>{try{response.clone().json().then(body=>{const arr=Array.isArray(body)?body:(Array.isArray(body?.messages)?body.messages:[]);arr.forEach(m=>{const withChannel={...m,channel_id:m.channel_id||m.channelId||match[1]};monitorMessage(withChannel,'api',match[1]);captureStatusMessage(withChannel,{channelId:match[1]},'api');});}).catch(()=>{});}catch{}return response;});};wrapped.__dcspMonitor=true;target.fetch=wrapped;console.info('[super_discord] keyword monitor API response observer installed; no extra requests.');}catch(e){console.warn('[super_discord] API observer unavailable:',e);}}
+    function installMessageApiObserver(){try{const target=pageWindow;if(!target?.fetch||target.fetch.__dcspMonitor)return;const original=target.fetch;const wrapped=function(...args){const req=args[0],url=String(typeof req==='string'?req:(req?.url||''));const match=url.match(new RegExp('^(?:https?://discord\\.com)?/api/v[0-9]+/channels/([0-9]+)/messages(?:\\?|$)','i'));const result=original.apply(this,args);if(!match)return result;return result.then(response=>{try{response.clone().json().then(body=>{const arr=Array.isArray(body)?body:(Array.isArray(body?.messages)?body.messages:[]);arr.forEach(m=>{const withChannel={...m,channel_id:m.channel_id||m.channelId||match[1]};captureStatusMessage(withChannel,{channelId:match[1]},'api');});}).catch(()=>{});}catch{}return response;});};wrapped.__dcspMonitor=true;target.fetch=wrapped;console.info('[super_discord] Client Status API response observer installed; no extra requests.');}catch(e){console.warn('[super_discord] API observer unavailable:',e);}}
     function startGlobalStatusMonitor() {
         if (globalStatusMonitorAttached) return true;
         if (!discoverGlobalStatusDependencies()) {
