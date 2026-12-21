@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.27.10
+// @version      1.27.11
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.27.10';
+    const VERSION = '1.27.11';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -1351,16 +1351,68 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         data.statusUpdates.unshift(record);
         return true;
     }
+    // DOM fallback: inspect messages Discord has rendered in the currently open channel.
+    // This was the reliable Client Status path before global/API capture was added.
+    function scanClientStatusMessages() {
+        const route = currentRoute();
+        if (!route) return;
+        let changed = false;
+        const messages = document.querySelectorAll('[role="article"][data-list-item-id*="chat-messages-"]');
+        for (const node of messages) {
+            const raw = node.getAttribute('data-list-item-id') || '';
+            const ids = raw.match(/chat-messages-(\\d+)-(\\d+)/);
+            if (!ids) continue;
+            const channelId = ids[1], messageId = ids[2];
+            const contentNode = [...node.querySelectorAll('[id^="message-content-"]')]
+                .find(el => el.id === 'message-content-' + messageId && !el.closest('[id^="message-reply-context-"]'));
+            if (!contentNode) continue;
+            const content = (contentNode.innerText || contentNode.textContent || '').trim();
+            if (!content) continue;
+            const author = (node.querySelector('[id^="message-username-' + messageId + '"]')?.textContent || 'Unknown sender').trim();
+            const avatar = node.querySelector('img[src*="/avatars/"], img[srcset*="/avatars/"], img.avatar');
+            const avatarSrc = [avatar?.getAttribute('src'), avatar?.getAttribute('srcset'), avatar?.currentSrc].filter(Boolean).join(' ');
+            const avatarMatch = avatarSrc.match(/\\/avatars\\/(\\d+)\\//);
+            const authorId = String(node.getAttribute('data-author-id') || node.querySelector('[data-author-id]')?.getAttribute('data-author-id') || avatarMatch?.[1] || '');
+            if (isExcludedStatusAuthor(authorId, author)) continue;
+            const status = getStatusFromContent(content);
+            if (!status) continue;
+            const key = String(route.guild) + ':' + channelId + ':' + messageId;
+            const timeNode = node.querySelector('time[datetime]');
+            const parsedTime = timeNode?.dateTime ? Date.parse(timeNode.dateTime) : NaN;
+            const timestamp = Number.isFinite(parsedTime) ? parsedTime : discordCreatedAt(messageId) || Date.now();
+            const record = {
+                key, guild:String(route.guild), channelId, messageId,
+                channelName:channelName(), author, authorId, status, content, timestamp,
+                detectedAt:Date.now(), source:'dom'
+            };
+            changed = upsertStatusMessage(record) || changed;
+        }
+        if (changed) {
+            save();
+            if (panel.classList.contains('open') && activeTab === 'status') renderStatus();
+        }
+    }
+    let statusScanQueued = false;
+    function queueClientStatusScan() {
+        if (statusScanQueued) return;
+        statusScanQueued = true;
+        requestAnimationFrame(() => {
+            statusScanQueued = false;
+            scanClientStatusMessages();
+        });
+    }
+
     function queueMessageActivityScan() {
         if (messageScanQueued) return;
         messageScanQueued = true;
-        requestAnimationFrame(() => { messageScanQueued = false; scanMessageActivity(); });
+        requestAnimationFrame(() => { messageScanQueued = false; scanMessageActivity(); queueClientStatusScan(); });
     }
     const messageObserver = new MutationObserver(records=>{
-        if(records.some(record=>record.type==='childList'||record.type==='characterData')) queueMessageActivityScan();
+        if(records.some(record=>record.type==='childList'||record.type==='characterData')) { queueMessageActivityScan(); queueClientStatusScan(); }
     });
     messageObserver.observe(document.body, {subtree:true, childList:true, characterData:true});
     scanMessageActivity();
+    queueClientStatusScan();
 
     // Global status monitoring. Capture live messages and messages loaded into channel history.
     let globalStatusMonitorAttached = false;
