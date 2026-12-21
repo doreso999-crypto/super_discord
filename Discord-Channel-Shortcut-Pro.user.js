@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.27.3';
+    const VERSION = '1.27.4';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -30,6 +30,7 @@
     data.tickety = Array.isArray(data.tickety) ? data.tickety : [];
     data.history = Array.isArray(data.history) ? data.history : [];
     data.statusUpdates = Array.isArray(data.statusUpdates) ? data.statusUpdates : [];
+    data.statusKeywords = Array.isArray(data.statusKeywords) ? [...new Set(data.statusKeywords.map(word => String(word || '').trim()).filter(Boolean))] : [];
     // Existing saved status entries predate read tracking; treat them as already read.
     for (const entry of data.statusUpdates) if (typeof entry.read !== 'boolean') entry.read = true;
     data.position = data.position || { left: window.innerWidth - 74, top: window.innerHeight - 74 };
@@ -456,7 +457,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
     root.id = 'dcsp-root';
     root.innerHTML = `
       <div id="dcsp-panel">
-        <div class="dcsp-header"><span>SUPER DISCORD SHORTCUTS · v${VERSION}</span><div class="dcsp-header-actions"><span class="dcsp-user-name" id="dcsp-user-name" title="Discord account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"/></svg><span id="dcsp-user-name-text">Discord User</span></span><div class="dcsp-menu-wrap"><button type="button" class="dcsp-menu-toggle" id="dcsp-menu-toggle" aria-label="Open database menu" aria-expanded="false" title="Database options"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div class="dcsp-header-actions-menu" id="dcsp-header-actions-menu"><button type="button" class="dcsp-action" id="dcsp-load-db">Load Database</button><button type="button" class="dcsp-action" id="dcsp-db-reconnect" title="Reconnect the saved database file">Reconnect</button><button type="button" class="dcsp-action" id="dcsp-set-location" title="Choose a JSON file or a folder for automatic database saving">Set Save Location</button><button type="button" class="dcsp-action" id="dcsp-export">Export DB</button><button type="button" class="dcsp-action" id="dcsp-import">Import DB</button><button type="button" class="dcsp-action" id="dcsp-restore-backup">Restore Safety Backup</button><button type="button" class="dcsp-action" id="dcsp-db-health">Database Health</button><input id="dcsp-import-file" type="file" accept="application/json,.json" hidden></div></div></div></div>
+        <div class="dcsp-header"><span>SUPER DISCORD SHORTCUTS · v${VERSION}</span><div class="dcsp-header-actions"><span class="dcsp-user-name" id="dcsp-user-name" title="Discord account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"/></svg><span id="dcsp-user-name-text">Discord User</span></span><div class="dcsp-menu-wrap"><button type="button" class="dcsp-menu-toggle" id="dcsp-menu-toggle" aria-label="Open database menu" aria-expanded="false" title="Database options"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div class="dcsp-header-actions-menu" id="dcsp-header-actions-menu"><button type="button" class="dcsp-action" id="dcsp-settings">Settings · Word Adder</button><button type="button" class="dcsp-action" id="dcsp-load-db">Load Database</button><button type="button" class="dcsp-action" id="dcsp-db-reconnect" title="Reconnect the saved database file">Reconnect</button><button type="button" class="dcsp-action" id="dcsp-set-location" title="Choose a JSON file or a folder for automatic database saving">Set Save Location</button><button type="button" class="dcsp-action" id="dcsp-export">Export DB</button><button type="button" class="dcsp-action" id="dcsp-import">Import DB</button><button type="button" class="dcsp-action" id="dcsp-restore-backup">Restore Safety Backup</button><button type="button" class="dcsp-action" id="dcsp-db-health">Database Health</button><input id="dcsp-import-file" type="file" accept="application/json,.json" hidden></div></div></div></div>
         <div class="dcsp-db-inline-wrap"><span id="dcsp-db-inline" data-state="checking">CHECKING…</span></div>
         <div class="dcsp-tabs" role="tablist">
           <button class="dcsp-tab active" id="dcsp-tab-channels" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg><span>Channels</span></button>
@@ -512,6 +513,56 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
     const toggle = root.querySelector('#dcsp-toggle');
     const menuToggle = root.querySelector('#dcsp-menu-toggle');
     const headerMenu = root.querySelector('#dcsp-header-actions-menu');
+    const settingsButton = root.querySelector('#dcsp-settings');
+    let settingsOverlay = null;
+    function openWordSettings() {
+        if (settingsOverlay) settingsOverlay.remove();
+        settingsOverlay = document.createElement('div');
+        settingsOverlay.id = 'dcsp-word-settings';
+        settingsOverlay.style.cssText = 'position:absolute;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(0,0,0,.72);';
+        const card = document.createElement('div');
+        card.style.cssText = 'width:min(480px,100%);max-height:85%;overflow:auto;padding:22px;border:1px solid #454b59;border-radius:12px;background:#252831;color:#e7e9ef;box-sizing:border-box;';
+        const title = document.createElement('div'); title.textContent = 'Status Word Adder';
+        title.style.cssText = 'font-size:19px;font-weight:700;margin-bottom:8px;';
+        const help = document.createElement('p');
+        help.textContent = 'Add words or phrases that should trigger a Client Status capture. Matching ignores capitalization and checks whole words or phrases. STOP, PAUSE, and CONTINUE remain built in.';
+        help.style.cssText = 'color:#aeb4c2;font-size:13px;line-height:1.55;margin:0 0 16px;';
+        const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;margin-bottom:16px;';
+        const input = document.createElement('input'); input.type='text'; input.placeholder='Enter a word or phrase'; input.maxLength=80;
+        input.style.cssText = 'flex:1;min-width:0;padding:12px;border:1px solid #454b59;border-radius:7px;background:#1b1e25;color:#fff;font-size:14px;';
+        const add = document.createElement('button'); add.type='button'; add.textContent='Add';
+        add.style.cssText = 'padding:0 17px;border:1px solid #6876df;border-radius:7px;background:#5868d8;color:#fff;font-weight:650;cursor:pointer;';
+        row.append(input,add);
+        const list = document.createElement('div'); list.style.cssText='display:flex;flex-direction:column;gap:8px;';
+        const footer = document.createElement('div'); footer.style.cssText='display:flex;justify-content:flex-end;margin-top:20px;';
+        const close = document.createElement('button'); close.type='button'; close.textContent='Done';
+        close.style.cssText='padding:10px 18px;border:1px solid #454b59;border-radius:7px;background:#30343e;color:#e7e9ef;cursor:pointer;';
+        footer.appendChild(close);
+        const renderWords = () => {
+            list.replaceChildren();
+            if (!data.statusKeywords.length) { const empty=document.createElement('div'); empty.textContent='No custom words added yet.'; empty.style.cssText='padding:12px;color:#969cab;font-size:13px;'; list.appendChild(empty); return; }
+            data.statusKeywords.forEach(word => {
+                const item=document.createElement('div'); item.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid #393e49;border-radius:7px;background:#2b2f39;';
+                const label=document.createElement('span'); label.textContent=word; label.style.cssText='overflow-wrap:anywhere;font-size:14px;';
+                const remove=document.createElement('button'); remove.type='button'; remove.textContent='Remove'; remove.style.cssText='flex-shrink:0;border:1px solid #6b4148;border-radius:6px;background:transparent;color:#f09aa2;padding:6px 9px;cursor:pointer;';
+                remove.addEventListener('click',()=>{data.statusKeywords=data.statusKeywords.filter(value=>value!==word);save();renderWords();});
+                item.append(label,remove); list.appendChild(item);
+            });
+        };
+        const addWord=()=>{
+            const word=input.value.trim(); if(!word)return;
+            if(data.statusKeywords.some(value=>value.toLowerCase()===word.toLowerCase())){showToast('That word or phrase is already in the list.','error');return;}
+            data.statusKeywords.push(word); data.statusKeywords.sort((a,b)=>a.localeCompare(b)); input.value=''; save(); renderWords();
+        };
+        add.addEventListener('click',addWord);
+        input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();addWord();}});
+        const closeSettings=()=>{settingsOverlay?.remove();settingsOverlay=null;};
+        close.addEventListener('click',closeSettings);
+        settingsOverlay.addEventListener('click',event=>{if(event.target===settingsOverlay)closeSettings();});
+        card.append(title,help,row,list,footer); settingsOverlay.appendChild(card); panel.appendChild(settingsOverlay);
+        renderWords(); input.focus();
+    }
+    settingsButton.addEventListener('click',openWordSettings);
     const closeHeaderMenu = () => {
         headerMenu.classList.remove('open');
         menuToggle.setAttribute('aria-expanded','false');
@@ -1021,7 +1072,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
             const item=document.createElement('div');item.className='dcsp-item dcsp-status-card'+(entry.read===true?'':' dcsp-status-unread');item.title='Click to open the original Discord message';
             const wrap=document.createElement('div');wrap.className='dcsp-name-wrap';
             const heading=document.createElement('div');heading.className='dcsp-status-heading';
-            const kind=document.createElement('span');kind.className='dcsp-status-kind '+entry.status;kind.textContent=entry.status==='paused'?'PAUSE':entry.status==='stopped'?'STOP':'CONTINUE';
+            const kind=document.createElement('span');kind.className='dcsp-status-kind '+entry.status;kind.textContent=entry.status==='paused'?'PAUSE':entry.status==='stopped'?'STOP':entry.status==='continued'?'CONTINUE':String(entry.statusKeyword||'CUSTOM').toUpperCase();
             const client=document.createElement('span');client.className='dcsp-status-client';appendSearchHighlight(client,entry.author || 'Unknown sender',query);
             heading.append(kind,client);
             const message=document.createElement('div');message.className='dcsp-status-message';const fullContent=String(entry.content||'').trim();
@@ -1459,12 +1510,16 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         return route?.id === channelId ? String(route.guild) : '';
     }
 
+    const escapeStatusKeyword = word => String(word).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     function getStatusFromContent(value) {
         const content = String(value || '').replace(/\s+/g, ' ').trim();
         if (!content) return null;
         if (/\b(?:STOPPED|STOPED|STOP)\b/i.test(content)) return 'stopped';
         if (/\b(?:PAUSED|PAUSE)\b/i.test(content)) return 'paused';
         if (/\b(?:CONTINUED|CONTINUE)\b/i.test(content)) return 'continued';
+        for (const word of data.statusKeywords) {
+            if (new RegExp('(^|[^a-z0-9])' + escapeStatusKeyword(word) + '([^a-z0-9]|$)', 'i').test(content)) return 'custom';
+        }
         return null;
     }
 
@@ -1509,9 +1564,10 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
             } catch {}
         }
         if (!resolvedChannelName) resolvedChannelName = 'Channel ' + channelId;
+        const matchedCustomWord = status === 'custom' ? data.statusKeywords.find(word => new RegExp('(^|[^a-z0-9])' + escapeStatusKeyword(word) + '([^a-z0-9]|$)', 'i').test(content)) : '';
         const record = {
             key, guild: guildId, channelId, messageId,
-            channelName: resolvedChannelName, author, authorId, status, content, timestamp,
+            channelName: resolvedChannelName, author, authorId, status, statusKeyword:matchedCustomWord || '', content, timestamp,
             detectedAt: Date.now(), source
         };
         if (!upsertStatusMessage(record)) return false;
