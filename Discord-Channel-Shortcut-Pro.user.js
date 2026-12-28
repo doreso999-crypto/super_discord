@@ -1689,14 +1689,19 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
             return false;
         }
         let registered = 0;
+        const subscriptions = [
+            ['MESSAGE_CREATE', captureGlobalStatusMessage],
+            ['MESSAGE_UPDATE', captureGlobalStatusUpdate],
+            ['LOAD_MESSAGES_SUCCESS', captureLoadedStatusHistory]
+        ];
         for (const dispatcher of globalStatusDispatchers) {
-            try {
-                dispatcher.subscribe('MESSAGE_CREATE', captureGlobalStatusMessage);
-                dispatcher.subscribe('MESSAGE_UPDATE', captureGlobalStatusUpdate);
-                dispatcher.subscribe('LOAD_MESSAGES_SUCCESS', captureLoadedStatusHistory);
-                registered += 3;
-            } catch (error) {
-                console.debug('[super_discord] skipped a non-message Flux dispatcher:', error);
+            for (const [eventName, callback] of subscriptions) {
+                try {
+                    dispatcher.subscribe(eventName, callback);
+                    registered++;
+                } catch (error) {
+                    console.debug('[super_discord] dispatcher rejected subscription:', eventName, error);
+                }
             }
         }
         installMessageApiObserver();
