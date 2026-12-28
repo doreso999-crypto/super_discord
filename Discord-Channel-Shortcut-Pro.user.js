@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.27.15
+// @version      1.27.16
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,8 +16,11 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.27.15';
+    const VERSION = '1.27.16';
     const KEY = 'dcsp_v1_data';
+    // Ignore messages that were already present when this userscript started.
+    const statusMonitorStartedAt = Date.now();
+    const STATUS_CLOCK_SKEW_TOLERANCE_MS = 2000;
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
     document.getElementById('dcsp-panel')?.remove();
@@ -1403,6 +1406,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
             const timeNode = node.querySelector('time[datetime]');
             const parsedTime = timeNode?.dateTime ? Date.parse(timeNode.dateTime) : NaN;
             const timestamp = Number.isFinite(parsedTime) ? parsedTime : discordCreatedAt(messageId) || Date.now();
+            if (timestamp < statusMonitorStartedAt - STATUS_CLOCK_SKEW_TOLERANCE_MS) continue;
             const record = {
                 key, guild:String(route.guild), channelId, messageId,
                 channelName:channelName(), author, authorUsername, authorId, status, content, timestamp,
@@ -1558,6 +1562,10 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         const key = guildId + ':' + channelId + ':' + messageId;
         const parsedTime = Date.parse(message.timestamp || message.edited_timestamp || '');
         const timestamp = Number.isFinite(parsedTime) ? parsedTime : discordCreatedAt(messageId) || Date.now();
+        if (timestamp < statusMonitorStartedAt - STATUS_CLOCK_SKEW_TOLERANCE_MS) {
+            globalStatusDiagnostics.ignored++;
+            return false;
+        }
         const route = currentRoute();
         let resolvedChannelName = route?.id === channelId ? channelName() : '';
         if (!resolvedChannelName) {
