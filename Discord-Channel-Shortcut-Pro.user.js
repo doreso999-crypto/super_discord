@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.27.13
+// @version      1.27.14
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.27.13';
+    const VERSION = '1.27.14';
     const KEY = 'dcsp_v1_data';
     // Remove an older instance before initializing the updated interface.
     document.getElementById('dcsp-root')?.remove();
@@ -1437,11 +1437,18 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
     scanMessageActivity();
     queueClientStatusScan();
 
-    // Global status monitoring. Capture live messages and messages loaded into channel history.
+    // Global status monitoring. Subscribe to every Flux dispatcher exposed by Discord.
+    // Discord's webpack cache can contain more than one dispatcher; selecting a single
+    // highest-scoring candidate can silently attach to the wrong event bus.
     let globalStatusMonitorAttached = false;
-    let globalStatusDispatcher = null;
-    let globalChannelStore = null;
-    let globalStatusDiagnostics = { liveEvents: 0, historyEvents: 0, parsed: 0, captured: 0, ignored: 0, lastEventAt: 0 };
+    let globalStatusDispatchers = [];
+    let globalChannelStores = [];
+    let globalStatusDiagnostics = {
+        dispatchersFound: 0, subscriptionsRegistered: 0,
+        liveEvents: 0, updateEvents: 0, historyEvents: 0,
+        parsed: 0, captured: 0, ignored: 0, guildResolutionFailed: 0,
+        lastEventAt: 0
+    };
     let lastStatusDiagnosticLog = 0;
 
     function getDiscordWebpackRequire() {
@@ -1460,43 +1467,50 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
     function discoverGlobalStatusDependencies() {
         const webpackRequire = getDiscordWebpackRequire();
         if (!webpackRequire?.c) return false;
-        const dispatchers = [];
-        let channelStore = null;
+        const dispatchers = new Set();
+        const channelStores = new Set();
+        const addCandidate = candidate => {
+            if (!candidate || (typeof candidate !== 'object' && typeof candidate !== 'function')) return;
+            if (typeof candidate.subscribe === 'function' &&
+                typeof candidate.unsubscribe === 'function' &&
+                typeof candidate.dispatch === 'function') {
+                dispatchers.add(candidate);
+            }
+            if (typeof candidate.getChannel === 'function') channelStores.add(candidate);
+        };
         for (const module of Object.values(webpackRequire.c)) {
             const exp = module?.exports;
             if (!exp) continue;
-            const candidates = [exp, exp.default];
+            addCandidate(exp);
+            addCandidate(exp.default);
             if (typeof exp === 'object' || typeof exp === 'function') {
-                try { candidates.push(...Object.values(exp)); } catch {}
-            }
-            for (const candidate of candidates) {
-                if (!candidate || (typeof candidate !== 'object' && typeof candidate !== 'function')) continue;
-                if (typeof candidate.subscribe === 'function' &&
-                    typeof candidate.unsubscribe === 'function' &&
-                    typeof candidate.dispatch === 'function') {
-                    const score = (candidate._subscriptions && typeof candidate._subscriptions === 'object' ? 4 : 0) +
-                        (candidate._actionHandlers ? 2 : 0) +
-                        (candidate.waitFor ? 1 : 0);
-                    dispatchers.push({ candidate, score });
-                }
-                if (!channelStore && typeof candidate.getChannel === 'function') channelStore = candidate;
+                try { for (const candidate of Object.values(exp)) addCandidate(candidate); } catch {}
             }
         }
-        dispatchers.sort((a,b) => b.score - a.score);
-        globalStatusDispatcher = dispatchers[0]?.candidate || null;
-        globalChannelStore = channelStore;
-        return !!globalStatusDispatcher;
+        globalStatusDispatchers = [...dispatchers];
+        globalChannelStores = [...channelStores];
+        globalStatusDiagnostics.dispatchersFound = globalStatusDispatchers.length;
+        console.info('[super_discord] discovered Discord message infrastructure:', {
+            dispatchers: globalStatusDispatchers.length,
+            channelStores: globalChannelStores.length
+        });
+        return globalStatusDispatchers.length > 0;
     }
 
     function resolveStatusGuildId(message, event) {
-        const direct = message?.guild_id || message?.guildId || event?.guild_id || event?.guildId || event?.guild?.id;
+        const direct = message?.guild_id || message?.guildId || event?.guild_id || event?.guildId ||
+            event?.guild?.id || message?.guild?.id || event?.message?.guild_id;
         if (direct) return String(direct);
-        const channelId = String(message?.channel_id || message?.channelId || event?.channelId || event?.channel_id || event?.channel?.id || '');
-        try {
-            const channel = globalChannelStore?.getChannel?.(channelId);
-            const guildId = channel?.guild_id || channel?.guildId;
-            if (guildId) return String(guildId);
-        } catch {}
+        const channelId = String(message?.channel_id || message?.channelId || event?.channelId ||
+            event?.channel_id || event?.channel?.id || event?.message?.channel_id || '');
+        if (!channelId) return '';
+        for (const store of globalChannelStores) {
+            try {
+                const channel = store?.getChannel?.(channelId);
+                const guildId = channel?.guild_id || channel?.guildId || channel?.guild?.id;
+                if (guildId) return String(guildId);
+            } catch {}
+        }
         const route = currentRoute();
         return route?.id === channelId ? String(route.guild) : '';
     }
@@ -1538,7 +1552,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         const status = getStatusFromContent(content);
         if (!status) { globalStatusDiagnostics.ignored++; return false; }
         const guildId = resolveStatusGuildId({...message, channel_id:channelId}, event);
-        if (!guildId) { globalStatusDiagnostics.ignored++; return false; }
+        if (!guildId) { globalStatusDiagnostics.guildResolutionFailed++; globalStatusDiagnostics.ignored++; return false; }
 
         globalStatusDiagnostics.parsed++;
         const key = guildId + ':' + channelId + ':' + messageId;
@@ -1548,8 +1562,13 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         let resolvedChannelName = route?.id === channelId ? channelName() : '';
         if (!resolvedChannelName) {
             try {
-                const channel = globalChannelStore?.getChannel?.(channelId);
-                resolvedChannelName = channel?.name || channel?.threadMetadata?.name || channel?.thread_metadata?.name || '';
+                for (const store of globalChannelStores) {
+                    const channel = store?.getChannel?.(channelId);
+                    if (channel) {
+                        resolvedChannelName = channel.name || channel.threadMetadata?.name || channel.thread_metadata?.name || '';
+                        if (resolvedChannelName) break;
+                    }
+                }
             } catch {}
         }
         if (!resolvedChannelName) resolvedChannelName = 'Channel ' + channelId;
@@ -1609,11 +1628,23 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
     }
 
     function captureGlobalStatusMessage(payload) {
-        
         globalStatusDiagnostics.liveEvents++;
         globalStatusDiagnostics.lastEventAt = Date.now();
         const message = unwrapDiscordMessage(payload);
-        if (message) captureStatusMessage(message, payload || {}, 'live');
+        if (message) {
+            captureStatusMessage(message, payload || {}, 'live');
+            captureDisputeTeamMention(payload || {});
+        } else {
+            globalStatusDiagnostics.ignored++;
+        }
+        logStatusDiagnostics(false);
+    }
+
+    function captureGlobalStatusUpdate(payload) {
+        globalStatusDiagnostics.updateEvents++;
+        globalStatusDiagnostics.lastEventAt = Date.now();
+        const message = unwrapDiscordMessage(payload);
+        if (message) captureStatusMessage(message, payload || {}, 'update');
         else globalStatusDiagnostics.ignored++;
         logStatusDiagnostics(false);
     }
@@ -1641,30 +1672,47 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         const now = Date.now();
         if (!force && now - lastStatusDiagnosticLog < 30000) return;
         lastStatusDiagnosticLog = now;
-        console.info('[super_discord] status monitor diagnostics:', {...globalStatusDiagnostics, listenersRegistered:globalStatusMonitorAttached, eventDeliveryConfirmed:globalStatusDiagnostics.liveEvents > 0 || globalStatusDiagnostics.historyEvents > 0});
+        console.info('[super_discord] status monitor diagnostics:', {
+            ...globalStatusDiagnostics,
+            listenersRegistered: globalStatusMonitorAttached,
+            eventDeliveryConfirmed: globalStatusDiagnostics.liveEvents > 0 ||
+                globalStatusDiagnostics.updateEvents > 0 || globalStatusDiagnostics.historyEvents > 0
+        });
     }
 
 
     function installMessageApiObserver(){try{const target=pageWindow;if(!target?.fetch||target.fetch.__dcspMonitor)return;const original=target.fetch;const wrapped=function(...args){const req=args[0],url=String(typeof req==='string'?req:(req?.url||''));const match=url.match(new RegExp('^(?:https?://discord\\.com)?/api/v[0-9]+/channels/([0-9]+)/messages(?:\\?|$)','i'));const result=original.apply(this,args);if(!match)return result;return result.then(response=>{try{response.clone().json().then(body=>{const arr=Array.isArray(body)?body:(Array.isArray(body?.messages)?body.messages:[]);arr.forEach(m=>{const withChannel={...m,channel_id:m.channel_id||m.channelId||match[1]};captureStatusMessage(withChannel,{channelId:match[1]},'api');});}).catch(()=>{});}catch{}return response;});};wrapped.__dcspMonitor=true;target.fetch=wrapped;console.info('[super_discord] Client Status API response observer installed; no extra requests.');}catch(e){console.warn('[super_discord] API observer unavailable:',e);}}
     function startGlobalStatusMonitor() {
         if (globalStatusMonitorAttached) return true;
-        if (!discoverGlobalStatusDependencies()) {
-            console.warn('[super_discord] global status monitor unavailable; DOM/history monitoring remains active.');
+        if (!globalStatusDispatchers.length && !discoverGlobalStatusDependencies()) {
+            console.warn('[super_discord] global status monitor unavailable; DOM/API monitoring remains active.');
             return false;
         }
-        try {
-            globalStatusDispatcher.subscribe('MESSAGE_CREATE', captureGlobalStatusMessage);
-            globalStatusDispatcher.subscribe('MESSAGE_CREATE', captureDisputeTeamMention);
-            globalStatusDispatcher.subscribe('LOAD_MESSAGES_SUCCESS', captureLoadedStatusHistory);
-            installMessageApiObserver();
-            globalStatusMonitorAttached = true;
-            console.log('[super_discord] global MESSAGE_CREATE and LOAD_MESSAGES_SUCCESS listeners registered; event delivery is not confirmed until diagnostics show incoming events.');
+        let registered = 0;
+        for (const dispatcher of globalStatusDispatchers) {
+            try {
+                dispatcher.subscribe('MESSAGE_CREATE', captureGlobalStatusMessage);
+                dispatcher.subscribe('MESSAGE_UPDATE', captureGlobalStatusUpdate);
+                dispatcher.subscribe('LOAD_MESSAGES_SUCCESS', captureLoadedStatusHistory);
+                registered += 3;
+            } catch (error) {
+                console.debug('[super_discord] skipped a non-message Flux dispatcher:', error);
+            }
+        }
+        installMessageApiObserver();
+        globalStatusDiagnostics.subscriptionsRegistered = registered;
+        globalStatusMonitorAttached = registered > 0;
+        if (globalStatusMonitorAttached) {
+            console.info('[super_discord] global message monitoring attached:', {
+                dispatchers: globalStatusDispatchers.length,
+                subscriptions: registered,
+                events: ['MESSAGE_CREATE', 'MESSAGE_UPDATE', 'LOAD_MESSAGES_SUCCESS']
+            });
             logStatusDiagnostics(true);
             return true;
-        } catch (error) {
-            console.warn('[super_discord] could not subscribe to Discord message events:', error);
-            return false;
         }
+        console.warn('[super_discord] no Discord dispatcher accepted message subscriptions; API/DOM fallbacks remain active.');
+        return false;
     }
 
     // Discord may initialize its Flux dispatcher after document-idle.
