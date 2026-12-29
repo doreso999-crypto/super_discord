@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Super Discord
 // @namespace    doreso999-crypto
-// @version      1.27.16
+// @version      1.27.17
 // @description  Channel and thread shortcuts with searchable, sortable lists
 // @match        https://discord.com/*
 // @match        https://ptb.discord.com/*
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     try {
-    const VERSION = '1.27.16';
+    const VERSION = '1.27.17';
     const KEY = 'dcsp_v1_data';
     // Ignore messages that were already present when this userscript started.
     const statusMonitorStartedAt = Date.now();
@@ -308,6 +308,8 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         .dcsp-tab.active{color:#f2f3fa;background:var(--dcsp-accent-soft);border-color:rgba(120,133,245,.24)}
         .dcsp-tab.active svg{opacity:1;color:#aeb7ff}
         .dcsp-tab.active:after{content:none}
+        .dcsp-count-badge{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;border:1px solid rgba(120,133,245,.28);border-radius:10px;background:#34394b;color:#e4e8ff;font-size:calc(11px / var(--dcsp-zoom-factor, 1));font-weight:750;line-height:1;font-variant-numeric:tabular-nums}
+        .dcsp-tab.active .dcsp-count-badge{background:var(--dcsp-accent);border-color:var(--dcsp-accent);color:#fff}
         .dcsp-pin-indicator{align-self:center;padding:3px 6px;border-radius:4px;background:rgba(120,133,245,.16);color:#aeb7ff;font-size:9px;font-weight:800}
         .dcsp-search-wrap{position:relative;display:flex;align-items:center;flex:1;min-width:0}
         .dcsp-search-icon{position:absolute;left:12px;width:16px;height:16px;color:#858c9b;pointer-events:none}
@@ -463,7 +465,7 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         <div class="dcsp-db-inline-wrap"><span id="dcsp-db-inline" data-state="checking">CHECKING…</span></div>
         <div class="dcsp-tabs" role="tablist">
           <button class="dcsp-tab active" id="dcsp-tab-channels" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg><span>Channels</span></button>
-          <button class="dcsp-tab" id="dcsp-tab-tickety" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg><span>Tickety</span><span class="dcsp-notification-dot" id="dcsp-tickety-notification" aria-label="Unread activity or mention"></span></button>
+          <button class="dcsp-tab" id="dcsp-tab-tickety" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg><span>Tickety</span><span class="dcsp-count-badge" id="dcsp-tickety-count" aria-label="0 active tickets">0</span><span class="dcsp-notification-dot" id="dcsp-tickety-notification" aria-label="Unread activity or mention"></span></button>
           <button class="dcsp-tab" id="dcsp-tab-history" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span>History</span></button>
           <button class="dcsp-tab" id="dcsp-tab-status" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2.5-7 4.5 14 2.5-7H21"/></svg><span>Client Status</span></button><button class="dcsp-tab" id="dcsp-tab-activity" role="tab" aria-selected="false"><span>Activity</span><span class="dcsp-notification-dot" id="dcsp-activity-notification"></span></button>
         </div>
@@ -579,6 +581,8 @@ function restoreSafetyBackup(){let p=null;try{p=JSON.parse(localStorage.getItem(
         );
         const hasTicketyNotifications = data.tickety.some(entry => !!(entry.mentioned || entry.unread || entry.activity));
         const floatingDot = root.querySelector('#dcsp-floating-notification');
+        const ticketyCount = root.querySelector('#dcsp-tickety-count');
+        if (ticketyCount) { ticketyCount.textContent = String(data.tickety.length); ticketyCount.setAttribute('aria-label', data.tickety.length + ' active tickets'); }
         const ticketyDot = root.querySelector('#dcsp-tickety-notification'); const activityDot=root.querySelector('#dcsp-activity-notification');
         if (floatingDot) floatingDot.classList.toggle('visible', hasNotifications);
         if (ticketyDot) ticketyDot.classList.toggle('visible', hasTicketyNotifications); if(activityDot)activityDot.classList.toggle('visible',hasNotifications||data.tickety.some(e=>e.uploadActivity));
